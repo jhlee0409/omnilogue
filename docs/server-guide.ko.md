@@ -68,6 +68,14 @@ just setup
 just serve-build-run
 ```
 
+Windows에서는 [최신 릴리스](https://github.com/jhlee0409/omnilogue/releases/latest)에서 `cchv-server-windows-x64.zip`을 내려받아 `cchv-server.exe`를 압축 해제하고, 그 폴더의 터미널에서 실행합니다:
+
+```powershell
+.\cchv-server.exe --serve
+```
+
+Windows가 방화벽 통과를 허용할지 물을 수 있습니다. 다른 기기에서 접속해야 할 때만 개인 네트워크에 허용하세요. 압축 파일의 체크섬은 같은 릴리스의 `CHECKSUMS.sha256`에 있습니다.
+
 이런 출력이 나옵니다:
 
 ```

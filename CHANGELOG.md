@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **A Windows build of the WebUI server** (`cchv-server-windows-x64.zip`, holding `cchv-server.exe`) is published with each release, next to the Linux and macOS ones, and listed in `CHECKSUMS.sha256`. Run `.\cchv-server.exe --serve`; see the server guide. (#840)
+
 ## [2.2.1] - 2026-11-28
 
 ### Fixed

@@ -68,6 +68,14 @@ just setup
 just serve-build-run
 ```
 
+On Windows, download `cchv-server-windows-x64.zip` from the [latest release](https://github.com/jhlee0409/omnilogue/releases/latest), extract `cchv-server.exe`, and run it from a terminal in that folder:
+
+```powershell
+.\cchv-server.exe --serve
+```
+
+Windows may ask whether to allow the server through the firewall; allow it on private networks only if other devices should reach it. The archive's checksum is in `CHECKSUMS.sha256` on the same release.
+
 You'll see output like:
 
 ```
