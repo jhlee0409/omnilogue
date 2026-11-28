@@ -80,6 +80,8 @@ jobs:
         with:
           # refs/tags/ so a manual run cannot pick a branch of the same name.
           ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
+          # Uploads authenticate with GH_TOKEN; build scripts get no token.
+          persist-credentials: false
 
       - name: Install pnpm
         uses: pnpm/action-setup@v4
@@ -171,12 +173,19 @@ jobs:
           "release/cchv-server${EXE}" --serve --host 127.0.0.1 --port 3727 --no-auth --no-watch > smoke.log 2>&1 &
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true' EXIT
+          healthy=false
           for _ in $(seq 1 60); do
             if curl -fsS http://127.0.0.1:3727/health >/dev/null 2>&1; then
+              healthy=true
               break
             fi
             sleep 1
           done
+          if [ "$healthy" != true ]; then
+            echo "::error::The server did not answer /health within 60 seconds"
+            cat smoke.log
+            exit 1
+          fi
           body=$(curl -fsS http://127.0.0.1:3727/ || true)
           if [[ "$body" != *'<div id="root">'* ]]; then
             echo "::error::The server did not serve the WebUI"
