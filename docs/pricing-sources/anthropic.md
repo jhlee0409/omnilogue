@@ -143,3 +143,8 @@ Every Anthropic entry re-checked against https://platform.claude.com/docs/en/abo
 - **Added `claude-fable-5-2` and `claude-mythos-5-2`**: `| Claude Fable 5.2 | $8 / MTok | $10 / MTok | $16 / MTok | $0.20 / MTok¹ | $40 / MTok |` (Mythos 5.2 the same, limited availability); "Cache hits and refreshes on Claude Fable 5.2, Claude Mythos 5.2, … are priced at 0.025x the base input price." Fast mode `| Claude Fable 5.2 | $16 USD / MTok | $80 USD / MTok |` (Mythos 5.2 the same); fast cache rates derived with the published multipliers (20 / 32 / 0.40). Before these keys existed, `claude-fable-5-2` matched `claude-fable-5` by prefix and was billed at $10/$50 with $1 cache reads.
 - **Lifecycle unchanged**: `claude-sonnet-4-5-20250929` retires November 30, 2026 (recorded); `claude-opus-4-5-20251101` and `claude-haiku-4-5-20251001` show only "Not sooner than" dates, which are not recorded. `claude-mythos-preview` is still "Deprecated | June 9, 2026 | To be announced".
 - Retired 3.x entries keep their last published rates and `verifiedAt`.
+
+## 2026-11-29 update (pricing watch #647)
+
+- **`claude-opus-4-5` retires 2027-01-22.** https://platform.claude.com/docs/en/about-claude/model-deprecations, "2026-11-23: Claude Opus 4.5 model": `| January 22, 2027 | claude-opus-4-5-20251101 | claude-opus-5-5 |`, "This retirement includes `claude-opus-4-5`, the same model's ID without a date." Recorded `deprecatedAt: 2027-01-22`, `replacedBy: claude-opus-5-5`. Rates unchanged.
+- `claude-haiku-4-5-20251001` still shows only "Not sooner than October 15, 2026", which is not recorded.

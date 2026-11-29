@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - **A Windows build of the WebUI server** (`cchv-server-windows-x64.zip`, holding `cchv-server.exe`) is published with each release, next to the Linux and macOS ones, and listed in `CHECKSUMS.sha256`. Run `.\cchv-server.exe --serve`; see the server guide. (#840)
 
+### Fixed
+- **Model retirement dates for Claude Opus 4.5, Grok Build 0.1 and Grok Code Fast** (desktop and WebUI). Claude Opus 4.5 now shows its announced retirement on 2027-01-22, with Claude Opus 5.5 as the replacement. Grok Build 0.1, which xAI stopped serving on 2026-11-19, and Grok Code Fast 1 (with its `grok-code-fast` and `grok-code-fast-1-0825` aliases), retired on 2026-05-15, show as retired instead of active. Their rates are unchanged. (#647)
+
 ## [2.2.1] - 2026-11-28
 
 ### Fixed

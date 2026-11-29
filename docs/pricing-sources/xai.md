@@ -52,3 +52,11 @@ Every xAI entry re-checked against https://docs.x.ai/developers/models and the `
 
 - **Rates unchanged** for grok-4.7, 4.6, 4.5 (aliases `grok-4.5-latest`, `grok-build-latest`), 4.3, 4.20-0309-reasoning / non-reasoning / multi-agent and grok-build-0.1, including the ≥200k rows.
 - **`grok-code-fast-1`, `grok-code-fast`, `grok-code-fast-1-0825`**: https://docs.x.ai/developers/models/grok-code-fast-1 now redirects to the models index and the `grok-build-0.1` page lists no aliases. Kept at the grok-build-0.1 rate with their 2026-09-02 `verifiedAt`. LiteLLM's 2026-05-15 shutdown for `grok-code-fast-1` (grok-4's date) and 2026-11-19 for `grok-build-0.1` are not published by xAI, which still lists grok-build-0.1 with pricing; both recorded as known feed differences.
+
+## 2026-11-29 update (pricing watch #647)
+
+Targeted check against https://docs.x.ai/developers/models, https://docs.x.ai/developers/release-notes and https://docs.x.ai/developers/migration/may-15-retirement. This corrects the 2026-11-22 audit: both LiteLLM shutdown dates were right.
+
+- **`grok-build-0.1` ended 2026-11-19.** Release notes, November: "`grok-build-0.1` reached end of life on November 19, 2026 and is no longer served on the API." It is no longer on the models pricing table, and `models/grok-build-0.1` returns 404. Recorded `deprecatedAt: 2026-11-19`; no replacement is named, so no `replacedBy`. Rates kept as its last published rate (1.00 / 2.00 / 0.20, ≥200k 2.00 / 4.00 / 0.40).
+- **`grok-code-fast-1` retired 2026-05-15.** The May 15 retirement guide lists `grok-code-fast-1` among the retired slugs: "After May 15, requests to `grok-code-fast-1` are routed to `grok-build-0.1`." Recorded `deprecatedAt: 2026-05-15` on `grok-code-fast-1` and its aliases `grok-code-fast` / `grok-code-fast-1-0825`. They have no `replacedBy`, because the named target has since ended. Rates unchanged (grok-build-0.1's).
+- Removed both entries from `known-feed-differences.json`.
