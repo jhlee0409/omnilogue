@@ -9031,6 +9031,7 @@ mod tests {
             .collect();
         let _codex_home = EnvVarGuard::set("CODEX_HOME", temp_dir.path());
         providers::codex::FULL_READS.lock().unwrap().clear();
+        providers::codex::STREAMED_READS.lock().unwrap().clear();
 
         let (stats, project_keys) = collect_provider_global_file_stats(
             StatsProvider::Codex,
@@ -9042,14 +9043,22 @@ mod tests {
         assert_eq!(project_keys.len(), 4);
         assert_eq!(stats.len(), 4);
         assert_eq!(stats.iter().map(|s| s.total_messages).sum::<u32>(), 4);
-        let reads = providers::codex::FULL_READS.lock().unwrap();
+        let full = providers::codex::FULL_READS.lock().unwrap();
+        let streamed = providers::codex::STREAMED_READS.lock().unwrap();
         for name in &names {
-            let count = reads
-                .iter()
-                .filter(|path| path.ends_with(Path::new(name)))
-                .count();
+            let count = |reads: &[std::path::PathBuf]| {
+                reads
+                    .iter()
+                    .filter(|path| path.ends_with(Path::new(name)))
+                    .count()
+            };
             // One load for session metadata, one for messages.
-            assert!(count <= 2, "{count} whole reads of {name}");
+            assert!(count(&full) <= 2, "{} whole reads of {name}", count(&full));
+            // One cwd lookup for the project scan, one for session loading.
+            // It grows with the project count if sessions are loaded once
+            // per project again.
+            let streams = count(&streamed);
+            assert!(streams <= 2, "{streams} streaming reads of {name}");
         }
     }
 

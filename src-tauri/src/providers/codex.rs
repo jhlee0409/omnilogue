@@ -138,6 +138,11 @@ impl std::ops::Deref for RolloutBytes {
 #[cfg(test)]
 pub(crate) static FULL_READS: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
 
+/// Every streaming open of a compressed rollout, for the same purpose.
+#[cfg(test)]
+pub(crate) static STREAMED_READS: std::sync::Mutex<Vec<PathBuf>> =
+    std::sync::Mutex::new(Vec::new());
+
 #[allow(unsafe_code)] // Required for mmap performance optimization
 fn read_rollout_bytes(path: &Path) -> Result<RolloutBytes, String> {
     #[cfg(test)]
@@ -349,9 +354,8 @@ pub(crate) fn load_sessions_reporting(
     let mut sessions: Vec<ClaudeSession> = discover_rollouts(&session_dirs, report)
         .par_iter()
         .filter_map(|rollout_path| {
-            match extract_session_cwd(rollout_path) {
-                Ok(Some(session_cwd)) if session_cwd != target_cwd => return None,
-                Ok(_) | Err(_) => {}
+            if !cwd_lookup_allows(rollout_path, target_cwd) {
+                return None;
             }
 
             let info = report.read(rollout_path, extract_session_info(rollout_path))?;
@@ -383,6 +387,9 @@ pub(crate) fn load_sessions_by_cwd() -> Result<HashMap<String, Vec<ClaudeSession
             .filter_map(|rollout_path| {
                 let info = extract_session_info(rollout_path).ok()?;
                 let cwd = info.cwd.clone().unwrap_or_else(|| "unknown".to_string());
+                if !cwd_lookup_allows(rollout_path, &cwd) {
+                    return None;
+                }
                 let session = to_claude_session(info, &cwd, &title_index);
                 Some((cwd, session))
             })
@@ -396,6 +403,20 @@ pub(crate) fn load_sessions_by_cwd() -> Result<HashMap<String, Vec<ClaudeSession
         sort_newest_first(sessions);
     }
     Ok(by_cwd)
+}
+
+/// Whether the cwd lookup lets `rollout_path` be listed under `cwd`. The
+/// lookup takes the first `session_meta` that carries a cwd, while the full
+/// parse reads only the first `session_meta`. Both session loaders ask this, so
+/// they agree on which project a rollout belongs to. A failed lookup does not
+/// exclude: the full parse reports the damage.
+///
+/// Real records: in 2,462 rollouts (`cli_version` 0.98.0 to 0.171.0-alpha.13.2)
+/// every first `session_meta` carried a cwd, 426 files had more than one
+/// `session_meta`, and none had no `session_meta`. So the two never disagreed
+/// there.
+fn cwd_lookup_allows(rollout_path: &Path, cwd: &str) -> bool {
+    !matches!(extract_session_cwd(rollout_path), Ok(Some(found)) if found != cwd)
 }
 
 fn discover_rollouts(session_dirs: &[PathBuf], report: &ScanReport) -> Vec<PathBuf> {
@@ -1175,6 +1196,12 @@ fn visit_rollout_lines(path: &Path, mut visit: impl FnMut(&[u8]) -> bool) -> Res
         for_each_jsonl_line(&read_rollout_bytes(path)?, visit);
         return Ok(());
     }
+
+    #[cfg(test)]
+    STREAMED_READS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .push(path.to_path_buf());
 
     let failed = |e: std::io::Error| format!("Failed to decompress rollout: {e}");
     let file = File::open(path).map_err(|e| e.to_string())?;
@@ -4368,6 +4395,9 @@ mod tests {
             format!("rollout-2026-07-09T10-00-00-019cf000-000{index}-7000-8000-f986e7b4c56a.jsonl")
         };
         let at = "2026-07-09T10:00:00Z";
+        // Newer than the first /tmp/a rollout and discovered after it, so
+        // the expected order differs from the discovery order.
+        let later = "2026-07-09T12:00:00Z";
         let hello = user_message_line(at, "hello");
 
         write_rollout_lines(
@@ -4378,7 +4408,10 @@ mod tests {
         write_rollout_lines(
             &archived,
             &name(2),
-            &[turn_context_line(at, "/tmp/a"), hello.clone()],
+            &[
+                turn_context_line(later, "/tmp/a"),
+                user_message_line(later, "hello"),
+            ],
         );
         write_rollout_lines(&archived, &name(3), std::slice::from_ref(&hello));
         let compressed = format!(
@@ -4399,16 +4432,59 @@ mod tests {
         assert_eq!(cwds, ["/tmp/a", "/tmp/b", "unknown"]);
         for (cwd, grouped) in &by_cwd {
             let single = load_sessions(&format!("codex://{cwd}"), false).expect("load");
-            let sorted = |sessions: &[ClaudeSession]| {
-                let mut values: Vec<String> = sessions
-                    .iter()
-                    .map(|s| serde_json::to_string(s).unwrap())
-                    .collect();
-                values.sort();
-                values
-            };
-            assert_eq!(sorted(grouped), sorted(&single), "{cwd}");
+            assert_eq!(as_json(grouped), as_json(&single), "{cwd}");
         }
         assert_eq!(by_cwd["/tmp/a"].len(), 2);
+    }
+
+    fn as_json(sessions: &[ClaudeSession]) -> Vec<Value> {
+        sessions
+            .iter()
+            .map(|session| serde_json::to_value(session).unwrap())
+            .collect()
+    }
+
+    #[test]
+    #[serial]
+    /// The per-project loader first asks the cwd lookup (the first
+    /// `session_meta` that carries a cwd), then the full parse (the first
+    /// `session_meta`, else the last `turn_context`). It lists a rollout only
+    /// when both agree, and the grouped loader must do the same.
+    fn load_sessions_by_cwd_drops_a_rollout_with_conflicting_cwds() {
+        let tmp = TempDir::new().expect("temp dir should be created");
+        let active = tmp.path().join("sessions/2026/07/09");
+        fs::create_dir_all(&active).unwrap();
+        let at = "2026-07-09T10:00:00Z";
+        let hello = user_message_line(at, "hello");
+        let meta_without_cwd = json!({
+            "timestamp": at,
+            "type": "session_meta",
+            "payload": { "id": "conflict" }
+        });
+        write_rollout_lines(
+            &active,
+            "rollout-2026-07-09T10-00-00-019cf000-0001-7000-8000-f986e7b4c56a.jsonl",
+            &[
+                meta_without_cwd,
+                session_meta_line_with(at, "replayed", "/tmp/a"),
+                turn_context_line(at, "/tmp/b"),
+                hello.clone(),
+            ],
+        );
+        write_rollout_lines(
+            &active,
+            "rollout-2026-07-09T10-00-00-019cf000-0002-7000-8000-f986e7b4c56a.jsonl",
+            &[session_meta_line_with(at, "plain", "/tmp/b"), hello],
+        );
+        let _guard = EnvVarGuard::set("CODEX_HOME", tmp.path());
+
+        for cwd in ["/tmp/a", "/tmp/b"] {
+            let grouped = load_sessions_by_cwd()
+                .expect("grouped load")
+                .remove(cwd)
+                .unwrap_or_default();
+            let single = load_sessions(&format!("codex://{cwd}"), false).expect("load");
+            assert_eq!(as_json(&grouped), as_json(&single), "{cwd}");
+        }
     }
 }
