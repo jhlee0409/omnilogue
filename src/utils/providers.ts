@@ -41,7 +41,7 @@ const PROVIDER_TRANSLATIONS: Record<
   hermes: { key: "common.provider.hermes", fallback: "Hermes Agent" },
   kilo: { key: "common.provider.kilo", fallback: "Kilo Code" },
   kimi: { key: "common.provider.kimi", fallback: "Kimi" },
-  kiro: { key: "common.provider.kiro", fallback: "Kiro CLI" },
+  kiro: { key: "common.provider.kiro", fallback: "Kiro" },
   llm: { key: "common.provider.llm", fallback: "llm" },
   ompi: { key: "common.provider.ompi", fallback: "oh-my-pi" },
   opencode: { key: "common.provider.opencode", fallback: "OpenCode" },

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Kiro sessions the Kiro CLI now saves as files are listed, and the Kiro provider is named "Kiro"** (desktop and WebUI). Current Kiro CLI builds write each session as files under the Kiro home (`~/.kiro`, or `KIRO_HOME` when it is an absolute folder that is not a filesystem root, your home folder or one of its parents): `sessions/cli/<id>.json` with `<id>.jsonl`, and, when the IDE or the CLI's newer session store wrote it, `sessions/<workspace>/sess_<id>/` with `session.json` and `messages.jsonl`. The app read only the older `conversations_v2` database in `kiro-cli/data.sqlite3`, so recent sessions never appeared. All three are now read and a folder's sessions are grouped under one project. Tool calls show with their results, failed calls are marked, reasoning shows as thinking and a `/clear` shows as a notice. These two formats are read from community parsers, not from a real install, so a field they do not document (the arguments of a `sess_` tool call) is shown as stored. A conversation in the database also showed its number of history entries as its message count (each is a prompt and a reply), and was dropped from the list when its timestamps were text instead of integers; it now counts its messages and keeps the row. (#846)
+
 ## [2.2.2] - 2026-11-29
 
 ### Added

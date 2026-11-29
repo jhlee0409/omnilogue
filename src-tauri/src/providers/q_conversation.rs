@@ -34,6 +34,15 @@ pub(crate) fn parse_history(
     let Ok(json) = serde_json::from_str::<Value>(value_json) else {
         return Vec::new();
     };
+    parse_history_value(provider, &json, session_id)
+}
+
+/// [`parse_history`] for a `value` that is already parsed.
+pub(crate) fn parse_history_value(
+    provider: &str,
+    json: &Value,
+    session_id: &str,
+) -> Vec<ClaudeMessage> {
     let Some(history) = json.get("history").and_then(Value::as_array) else {
         return Vec::new();
     };

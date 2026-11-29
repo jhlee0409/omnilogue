@@ -535,6 +535,7 @@ mod raw_open_guard {
         "src/providers/claude_ai.rs",
         "src/providers/qoder.rs",
         "src/providers/cursor_acp.rs",
+        "src/providers/kiro_files.rs",
     ];
 
     /// Opens by path that follow a symlink and block on a FIFO. An

@@ -58,6 +58,10 @@ pub mod kimi;
 /// provider, not a separate provider id.
 pub mod kimi_code;
 pub mod kiro;
+/// Kiro's file stores under the Kiro home (CLI `sessions/cli` and the
+/// `sess_` store) — surfaced through the `kiro` provider, not a separate
+/// provider id.
+mod kiro_files;
 pub mod llm;
 pub mod ompi;
 pub mod opencode;
@@ -257,7 +261,7 @@ impl ProviderId {
             Self::Kilo => "Kilo Code",
             Self::Kimi => "Kimi",
             Self::ForgeCode => "ForgeCode",
-            Self::Kiro => "Kiro CLI",
+            Self::Kiro => "Kiro",
             Self::Llm => "llm",
             Self::OpenCode => "OpenCode",
             Self::OpenInterpreter => "Open Interpreter",

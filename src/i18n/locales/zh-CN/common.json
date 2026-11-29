@@ -93,7 +93,7 @@
   "common.provider.hermes": "Hermes Agent",
   "common.provider.kilo": "Kilo Code",
   "common.provider.kimi": "Kimi",
-  "common.provider.kiro": "Kiro CLI",
+  "common.provider.kiro": "Kiro",
   "common.provider.llm": "llm",
   "common.provider.ompi": "oh-my-pi",
   "common.provider.opencode": "OpenCode",
