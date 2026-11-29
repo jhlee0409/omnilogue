@@ -1255,15 +1255,27 @@ mod tests {
             },
         );
 
+        // The platform backend (FSEvents on macOS) can go live a moment
+        // after registration returns and drops events from before that, so
+        // the session keeps growing until the watcher reports it.
         let session = roots[0].join("session.jsonl");
-        std::fs::write(&session, "{}\n").unwrap();
         let deadline = std::time::Instant::now() + Duration::from_secs(10);
         let seen = loop {
+            let mut file = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(&session)
+                .unwrap();
+            std::io::Write::write_all(&mut file, b"{}\n").unwrap();
+            drop(file);
             let left = deadline.saturating_duration_since(std::time::Instant::now());
-            match rx.recv_timeout(left) {
+            if left.is_zero() {
+                break false;
+            }
+            match rx.recv_timeout(left.min(Duration::from_millis(500))) {
                 Ok(path) if path.ends_with("session.jsonl") => break true,
-                Ok(_) => {}
-                Err(_) => break false,
+                Ok(_) | Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
+                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break false,
             }
         };
         assert!(seen, "no event for {}", session.display());
