@@ -170,15 +170,17 @@ fn db_mtime_iso() -> String {
 
 /// A `created_at` / `updated_at` cell as epoch milliseconds. Integers (what
 /// Kiro writes) and reals are taken as they are; text may be a number or an
-/// RFC 3339 time. Anything else (NULL, a blob, negative, unparsable) is
-/// `None`, never an error: a row is not dropped for its timestamp (#846).
+/// RFC 3339 time. Anything else (NULL, a blob, negative, unparsable, or not a
+/// date at all such as `1e30`) is `None`, never an error: a row is not dropped
+/// for its timestamp (#846).
 fn sql_time_ms(row: &rusqlite::Row<'_>, column: usize) -> Option<u64> {
-    match row.get_ref(column).ok()? {
+    let ms = match row.get_ref(column).ok()? {
         ValueRef::Integer(value) => u64::try_from(value).ok(),
         ValueRef::Real(value) => (value.is_finite() && value >= 0.0).then_some(value as u64),
         ValueRef::Text(bytes) => text_time_ms(std::str::from_utf8(bytes).ok()?),
         ValueRef::Null | ValueRef::Blob(_) => None,
-    }
+    }?;
+    representable_ms(ms)
 }
 
 fn text_time_ms(text: &str) -> Option<u64> {
@@ -188,6 +190,31 @@ fn text_time_ms(text: &str) -> Option<u64> {
     }
     let parsed = DateTime::parse_from_rfc3339(text).ok()?;
     u64::try_from(parsed.timestamp_millis()).ok()
+}
+
+/// `ms` when it is a date the viewer can show.
+fn representable_ms(ms: u64) -> Option<u64> {
+    i64::try_from(ms)
+        .ok()
+        .and_then(DateTime::from_timestamp_millis)
+        .map(|_| ms)
+}
+
+/// A Classic result, where a failed query is logged and left out when the
+/// file stores can serve the request; with no file store to fall back on the
+/// error stands. Both stores succeeding are merged by the callers.
+fn classic_or_files<T: Default>(
+    classic: Result<T, String>,
+    files_present: impl FnOnce() -> bool,
+) -> Result<T, String> {
+    classic.or_else(|error| {
+        if files_present() {
+            log::warn!("Kiro: Classic store unreadable ({error}); using the file stores only");
+            Ok(T::default())
+        } else {
+            Err(error)
+        }
+    })
 }
 
 /// ISO time of an optional epoch-ms, or `fallback`.
@@ -254,11 +281,11 @@ fn scan_all(
     home: Option<&Path>,
     fallback: &str,
 ) -> Result<Vec<ClaudeProject>, String> {
+    let files = home.map(kiro_files::list_sessions).unwrap_or_default();
     let mut projects = match conn {
-        Some(conn) => scan_conn(conn, fallback)?,
+        Some(conn) => classic_or_files(scan_conn(conn, fallback), || !files.is_empty())?,
         None => Vec::new(),
     };
-    let files = home.map(kiro_files::list_sessions).unwrap_or_default();
     if !files.is_empty() {
         merge_file_projects(&mut projects, &files);
         projects.sort_by(|a, b| b.last_modified.cmp(&a.last_modified));
@@ -306,32 +333,44 @@ fn merge_file_projects(projects: &mut Vec<ClaudeProject>, files: &[StoredSession
     }
 }
 
+/// The Classic projects, newest first (ties by key): one per `key`, with its
+/// number of conversations and its latest `updated_at`, taken over the parsed
+/// times (SQLite's `MAX` would compare an integer with text).
 fn scan_conn(conn: &Connection, fallback: &str) -> Result<Vec<ClaudeProject>, String> {
     let mut stmt = conn
-        .prepare(
-            "SELECT key, COUNT(*) as cnt, MAX(updated_at) as last_upd
-             FROM conversations_v2 GROUP BY key ORDER BY last_upd DESC",
-        )
+        .prepare("SELECT key, updated_at FROM conversations_v2")
         .map_err(|e| e.to_string())?;
 
     let rows = stmt
         .query_map([], |row| {
             let key: String = row.get(0)?;
-            let count: usize = crate::providers::sql_unsigned(row, 1)?;
-            Ok((key, count, sql_time_ms(row, 2)))
+            Ok((key, sql_time_ms(row, 1)))
         })
         .map_err(|e| e.to_string())?;
 
-    let mut projects = Vec::new();
+    // (key, conversations, latest update)
+    let mut grouped: Vec<(String, usize, Option<u64>)> = Vec::new();
+    let mut index: HashMap<String, usize> = HashMap::new();
     for row in rows {
-        let (key, count, updated) = match row {
+        let (key, updated) = match row {
             Ok(row) => row,
             Err(error) => {
-                log::warn!("Kiro: skipped a conversations_v2 project row: {error}");
+                log::warn!("Kiro: skipped a conversations_v2 row: {error}");
                 continue;
             }
         };
-        projects.push(ClaudeProject {
+        let i = *index.entry(key.clone()).or_insert_with(|| {
+            grouped.push((key, 0, None));
+            grouped.len() - 1
+        });
+        grouped[i].1 += 1;
+        grouped[i].2 = grouped[i].2.max(updated);
+    }
+    grouped.sort_by(|a, b| b.2.cmp(&a.2).then_with(|| a.0.cmp(&b.0)));
+
+    Ok(grouped
+        .into_iter()
+        .map(|(key, count, updated)| ClaudeProject {
             name: project_name_for(&key),
             path: project_path_for(&key),
             actual_path: key,
@@ -342,10 +381,8 @@ fn scan_conn(conn: &Connection, fallback: &str) -> Result<Vec<ClaudeProject>, St
             provider: Some(PROVIDER.to_string()),
             storage_type: Some("sqlite".to_string()),
             custom_directory_label: None,
-        });
-    }
-
-    Ok(projects)
+        })
+        .collect())
 }
 
 /// Load sessions for a Kiro project, across all stores.
@@ -365,28 +402,27 @@ fn sessions_all(
     key: &str,
     fallback: &str,
 ) -> Result<Vec<ClaudeSession>, String> {
+    let stored = home.map(kiro_files::list_sessions).unwrap_or_default();
     let mut sessions = match conn {
-        Some(conn) => sqlite_sessions(conn, key, fallback)?,
+        Some(conn) => {
+            classic_or_files(sqlite_sessions(conn, key, fallback), || !stored.is_empty())?
+        }
         None => Vec::new(),
     };
     if let Some(home) = home {
-        let wanted = normalize_key(key);
+        // The project a file session belongs to is decided as the scan decides
+        // it, so a folder Classic knows under two spellings lists (and counts)
+        // it under one.
+        let keys = conn.map(sqlite_keys).unwrap_or_default();
         let project_name = project_name_for(key);
-        let mut from_files: Vec<ClaudeSession> = kiro_files::list_sessions(home)
-            .iter()
-            .filter(|s| {
-                s.cwd
-                    .as_deref()
-                    .map_or(UNKNOWN_PROJECT.to_string(), normalize_key)
-                    == wanted
-            })
-            .filter_map(|stored| file_session(home, stored, &project_name))
-            .collect();
-        if !from_files.is_empty() {
-            sessions.append(&mut from_files);
-            sessions.sort_by(|a, b| b.last_modified.cmp(&a.last_modified));
-        }
+        sessions.extend(
+            stored
+                .iter()
+                .filter(|s| project_key_for(&keys, s.cwd.as_deref()) == key)
+                .filter_map(|stored| file_session(home, stored, &project_name)),
+        );
     }
+    sessions.sort_by(|a, b| b.last_modified.cmp(&a.last_modified));
     Ok(sessions)
 }
 
@@ -579,7 +615,9 @@ fn search_all(
     limit: usize,
 ) -> Result<Vec<ClaudeMessage>, String> {
     let mut results = match conn {
-        Some(conn) => search_conn(conn, query, limit)?,
+        Some(conn) => classic_or_files(search_conn(conn, query, limit), || {
+            home.is_some_and(kiro_files::has_sessions)
+        })?,
         None => Vec::new(),
     };
     let Some(home) = home.filter(|_| results.len() < limit) else {
@@ -617,13 +655,13 @@ fn search_all(
     Ok(results)
 }
 
-/// `normalized key → key` of every `conversations_v2` project.
+/// `normalized key → key` of the Classic projects, chosen in the order the
+/// project list shows them ([`scan_conn`]'s), so the scan, the session list
+/// and search name the same project for a folder spelled two ways.
 fn sqlite_keys(conn: &Connection) -> HashMap<String, String> {
-    let keys: Vec<String> = conn
-        .prepare("SELECT DISTINCT key FROM conversations_v2")
-        .and_then(|mut stmt| stmt.query_map([], |row| row.get(0))?.collect())
-        .unwrap_or_default();
-    sqlite_key_map(keys.iter().map(String::as_str))
+    scan_conn(conn, "")
+        .map(|projects| sqlite_key_map(projects.iter().map(|p| p.actual_path.as_str())))
+        .unwrap_or_default()
 }
 
 fn search_conn(conn: &Connection, query: &str, limit: usize) -> Result<Vec<ClaudeMessage>, String> {
@@ -873,6 +911,14 @@ mod tests {
         // A folder inside home is fine.
         let inside = home.join("custom");
         assert_eq!(resolve(Some(inside.as_os_str())), Some(inside.clone()));
+        // `..` is resolved before the home-directory rule: `home/work/..` is
+        // the home directory, `home/work/../other` is `home/other`.
+        let dotdot = home.join("work").join("..");
+        assert_eq!(resolve(Some(dotdot.as_os_str())), Some(default.clone()));
+        let sibling = home.join("work").join("..").join("other");
+        assert_eq!(resolve(Some(sibling.as_os_str())), Some(home.join("other")));
+        let above = home.join("..");
+        assert_eq!(resolve(Some(above.as_os_str())), Some(default.clone()));
         // No home directory: only an acceptable KIRO_HOME resolves.
         assert_eq!(kiro_files::resolve_kiro_home(None, None), None);
         assert_eq!(
@@ -1219,5 +1265,203 @@ mod tests {
             .iter()
             .all(|s| s.locator != "cli/linked"));
         assert!(kiro_files::load_messages(home.path(), "cli/linked").is_err());
+    }
+
+    // ---- review fixes ------------------------------------------------------
+
+    #[test]
+    fn an_unrepresentable_time_is_no_time() {
+        let conn = conn_with(&[("/work/app", "c1", NEEDLE_VALUE, "1777629600000", "1e30")]);
+        let sessions = sqlite_sessions(&conn, "/work/app", "FALLBACK").unwrap();
+        // `1e30` is not a date: the other column decides, not u64::MAX.
+        assert_eq!(sessions[0].last_modified, "2026-05-01T10:00:00.000Z");
+
+        let conn = conn_with(&[("/work/app", "c1", NEEDLE_VALUE, "1e30", "1e30")]);
+        let sessions = sqlite_sessions(&conn, "/work/app", "FALLBACK").unwrap();
+        assert_eq!(sessions[0].last_modified, "FALLBACK");
+        assert_eq!(
+            scan_conn(&conn, "FALLBACK").unwrap()[0].last_modified,
+            "FALLBACK"
+        );
+    }
+
+    #[test]
+    fn project_and_session_times_are_ordered_by_parsed_times() {
+        // SQLite orders a text time after a number; the newer one is the number.
+        let conn = conn_with(&[
+            (
+                "/work/app",
+                "older-text",
+                NEEDLE_VALUE,
+                "1",
+                "2026-05-01T10:00:00Z",
+            ),
+            (
+                "/work/app",
+                "newer-number",
+                NEEDLE_VALUE,
+                "1",
+                "1777629900000",
+            ),
+        ]);
+        let projects = scan_conn(&conn, "").unwrap();
+        assert_eq!(projects[0].last_modified, "2026-05-01T10:05:00.000Z");
+        assert_eq!(projects[0].session_count, 2);
+        let sessions = sessions_all(Some(&conn), None, "/work/app", "").unwrap();
+        let ids: Vec<_> = sessions
+            .iter()
+            .map(|s| s.actual_session_id.as_str())
+            .collect();
+        assert_eq!(ids, ["newer-number", "older-text"]);
+    }
+
+    #[test]
+    fn file_stores_serve_when_the_classic_query_fails() {
+        let broken = Connection::open_in_memory().unwrap();
+        broken.execute_batch("CREATE TABLE unrelated (x);").unwrap();
+        let home = kiro_home_fixture();
+
+        let projects = scan_all(Some(&broken), Some(home.path()), "").unwrap();
+        assert_eq!(projects.len(), 2);
+        let sessions = sessions_all(Some(&broken), Some(home.path()), "/work/app", "").unwrap();
+        assert_eq!(sessions.len(), 2);
+        let hits = search_all(Some(&broken), Some(home.path()), "needle", 10).unwrap();
+        assert!(!hits.is_empty());
+
+        // With no file store to serve the request, the Classic error stands.
+        let empty = tempfile::tempdir().unwrap();
+        for home in [Some(empty.path()), None] {
+            assert!(scan_all(Some(&broken), home, "").is_err());
+            assert!(sessions_all(Some(&broken), home, "/work/app", "").is_err());
+            assert!(search_all(Some(&broken), home, "needle", 10).is_err());
+        }
+    }
+
+    #[test]
+    fn a_folder_spelled_two_ways_is_one_project_for_scan_list_and_search() {
+        let home = kiro_home_fixture();
+        // `/work/app/` is the newer spelling, so it is the one that is kept.
+        let conn = conn_with(&[
+            ("/work/app", "c1", NEEDLE_VALUE, "1", "1777629600000"),
+            ("/work/app/", "c2", NEEDLE_VALUE, "1", "1777629900000"),
+        ]);
+
+        let projects = scan_all(Some(&conn), Some(home.path()), "").unwrap();
+        let count = |key: &str| {
+            projects
+                .iter()
+                .find(|p| p.actual_path == key)
+                .unwrap()
+                .session_count
+        };
+        assert_eq!(count("/work/app/"), 3);
+        assert_eq!(count("/work/app"), 1);
+
+        let listed = |key: &str| -> Vec<String> {
+            sessions_all(Some(&conn), Some(home.path()), key, "")
+                .unwrap()
+                .into_iter()
+                .map(|s| s.session_id)
+                .collect()
+        };
+        assert_eq!(listed("/work/app/").len(), 3);
+        assert_eq!(listed("/work/app"), ["kiro://c1"]);
+
+        let hits = search_all(Some(&conn), Some(home.path()), "needle", 50).unwrap();
+        for hit in hits
+            .iter()
+            .filter(|m| m.session_id == "cli-1" || m.session_id == "sess-uuid-1")
+        {
+            assert_eq!(hit.project_path.as_deref(), Some("kiro:///work/app/"));
+        }
+    }
+
+    #[test]
+    fn cli_tool_results_in_the_text_and_results_shape_keep_their_text() {
+        let tmp = tempfile::tempdir().unwrap();
+        let events = [
+            r#"{"version":"1","kind":"Prompt","data":{"message_id":"m1","content":[{"kind":"text","data":"hello"}],"meta":{"timestamp":1700000000}}}"#,
+            r#"{"version":"1","kind":"AssistantMessage","data":{"message_id":"m2","content":[{"kind":"text","data":"Reading"},{"kind":"toolUse","data":{"toolUseId":"t1","name":"read","input":{}}}]}}"#,
+            r#"{"version":"1","kind":"ToolResults","data":{"message_id":"m3","content":[{"kind":"text","data":"file contents here"}],"results":{"t1":{"output":"ok"}}}}"#,
+            r#"{"version":"1","kind":"AssistantMessage","data":{"message_id":"m4","content":[{"kind":"toolUse","data":{"toolUseId":"a","name":"read","input":{}}},{"kind":"toolUse","data":{"toolUseId":"b","name":"read","input":{}}}]}}"#,
+            r#"{"version":"1","kind":"ToolResults","data":{"message_id":"m5","content":[{"kind":"text","data":"which call?"}]}}"#,
+            r#"{"version":"1","kind":"AssistantMessage","data":{"message_id":"m6","content":[{"kind":"toolUse","data":{"toolUseId":"c","name":"read","input":{}}}]}}"#,
+            r#"{"version":"1","kind":"ToolResults","data":{"message_id":"m7","content":[{"kind":"text","data":"only unanswered"}]}}"#,
+        ];
+        write(
+            &tmp.path().join("sessions/cli/fixture.jsonl"),
+            &events.join("\n"),
+        );
+
+        let messages = kiro_files::load_messages(tmp.path(), "cli/fixture").unwrap();
+        let result = |i: usize| &blocks(&messages[i])[0];
+        // One result map key names the call.
+        assert_eq!(result(2)["content"], "file contents here");
+        assert_eq!(result(2)["tool_use_id"], "t1");
+        // Two calls open and no key: the text is kept, tied to none.
+        assert_eq!(result(4)["content"], "which call?");
+        assert_eq!(result(4)["tool_use_id"], "");
+        // `a` and `b` are still unanswered, so `c` is not the only open call.
+        assert_eq!(result(6)["content"], "only unanswered");
+        assert_eq!(result(6)["tool_use_id"], "");
+        // Exactly one call unanswered: that one.
+        let single = [
+            r#"{"version":"1","kind":"AssistantMessage","data":{"message_id":"s1","content":[{"kind":"toolUse","data":{"toolUseId":"x","name":"read","input":{}}}]}}"#,
+            r#"{"version":"1","kind":"ToolResults","data":{"message_id":"s2","content":[{"kind":"text","data":"x output"}]}}"#,
+        ];
+        write(
+            &tmp.path().join("sessions/cli/single.jsonl"),
+            &single.join("\n"),
+        );
+        let messages = kiro_files::load_messages(tmp.path(), "cli/single").unwrap();
+        assert_eq!(blocks(&messages[1])[0]["tool_use_id"], "x");
+        // Searchable like any other tool result.
+        let hits = search_all(None, Some(tmp.path()), "file contents", 5).unwrap();
+        assert_eq!(hits.len(), 1);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_session_below_a_linked_folder_is_never_loaded() {
+        let home = kiro_home_fixture();
+        let sessions = home.path().join("sessions");
+        std::os::unix::fs::symlink(sessions.join("ws1"), sessions.join("alias")).unwrap();
+        assert!(kiro_files::load_messages(home.path(), "sess/ws1/sess_one").is_ok());
+        assert!(kiro_files::load_messages(home.path(), "sess/alias/sess_one").is_err());
+
+        // A linked `cli` folder.
+        let linked = tempfile::tempdir().unwrap();
+        write(
+            &linked.path().join("sessions/real/x.jsonl"),
+            r#"{"version":"v1","kind":"Prompt","data":{"content":[{"kind":"text","data":"hi"}]}}"#,
+        );
+        std::os::unix::fs::symlink(
+            linked.path().join("sessions/real"),
+            linked.path().join("sessions/cli"),
+        )
+        .unwrap();
+        assert!(kiro_files::load_messages(linked.path(), "cli/x").is_err());
+        assert!(kiro_files::list_sessions(linked.path())
+            .iter()
+            .all(|s| s.locator != "cli/x"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_unreadable_workspace_folder_does_not_hide_the_readable_sessions() {
+        use std::os::unix::fs::PermissionsExt;
+        let home = kiro_home_fixture();
+        let locked = home.path().join("sessions/ws2");
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o000)).unwrap();
+        let locators: Vec<_> = kiro_files::list_sessions(home.path())
+            .into_iter()
+            .map(|s| s.locator)
+            .collect();
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(locators.contains(&"cli/cli-1".to_string()), "{locators:?}");
+        assert!(
+            locators.contains(&"sess/ws1/sess_one".to_string()),
+            "{locators:?}"
+        );
     }
 }

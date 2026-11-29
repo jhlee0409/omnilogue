@@ -25,7 +25,7 @@ use std::collections::HashSet;
 use std::ffi::OsStr;
 use std::fs;
 use std::io::{BufRead, BufReader, Read};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 const PROVIDER: &str = "kiro";
 const SESSIONS_DIR: &str = "sessions";
@@ -86,18 +86,38 @@ pub(super) fn kiro_home() -> Option<PathBuf> {
 /// `KIRO_HOME` per the Kiro docs: it only counts when it is an absolute path
 /// that is not a filesystem root, the home directory or one of its ancestors;
 /// anything else (unset, empty, relative, root, home, ancestor of home) falls
-/// back to `<home>/.kiro`. Judged on path components, not on the disk.
+/// back to `<home>/.kiro`. Judged on the path with its `.` and `..` resolved
+/// lexically (`~/work/..` is the home directory), not on the disk; the
+/// resolved path is the one used.
 pub(super) fn resolve_kiro_home(env: Option<&OsStr>, home: Option<&Path>) -> Option<PathBuf> {
     if let Some(value) = env.filter(|value| !value.is_empty()) {
         let path = Path::new(value);
-        let usable = path.is_absolute()
-            && path.parent().is_some()
-            && home.is_none_or(|home| !home.starts_with(path));
-        if usable {
-            return Some(path.to_path_buf());
+        if path.is_absolute() {
+            let resolved = lexically_resolved(path);
+            let usable = resolved.parent().is_some()
+                && home.is_none_or(|home| !lexically_resolved(home).starts_with(&resolved));
+            if usable {
+                return Some(resolved);
+            }
         }
     }
     Some(home?.join(".kiro"))
+}
+
+/// `path` with `.` dropped and each `..` removing the component before it
+/// (a `..` at the root stays at the root).
+fn lexically_resolved(path: &Path) -> PathBuf {
+    let mut resolved = PathBuf::new();
+    for component in path.components() {
+        match component {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                resolved.pop();
+            }
+            other => resolved.push(other),
+        }
+    }
+    resolved
 }
 
 /// `<kiro_home>/sessions`, canonical, when it is a directory (the root itself
@@ -136,24 +156,52 @@ fn is_real_file(path: &Path) -> bool {
     fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_file())
 }
 
-/// Names of the real (non-symlink) subdirectories or files of `dir`.
+/// Names of the real (non-symlink) subdirectories or files of `dir`. A
+/// directory that is not there is empty; one that cannot be read, and an entry
+/// that cannot be listed, are logged and the rest is still read.
 fn entry_names(dir: &Path, want_dir: bool) -> Vec<String> {
-    let Ok(entries) = fs::read_dir(dir) else {
-        return Vec::new();
+    let entries = match fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(error) => {
+            if error.kind() != std::io::ErrorKind::NotFound {
+                log::warn!("Kiro: {} cannot be listed: {error}", dir.display());
+            }
+            return Vec::new();
+        }
     };
-    let mut names: Vec<String> = entries
-        .flatten()
-        .filter(|entry| {
-            entry.file_type().is_ok_and(|kind| {
-                if want_dir {
-                    kind.is_dir()
-                } else {
-                    kind.is_file()
+    let mut names = Vec::new();
+    for entry in entries {
+        let entry = match entry {
+            Ok(entry) => entry,
+            Err(error) => {
+                log::warn!(
+                    "Kiro: an entry of {} cannot be read: {error}",
+                    dir.display()
+                );
+                continue;
+            }
+        };
+        match entry.file_type() {
+            Ok(kind) if (want_dir && kind.is_dir()) || (!want_dir && kind.is_file()) => {
+                match entry.file_name().into_string() {
+                    Ok(name) => names.push(name),
+                    Err(name) => {
+                        log::warn!(
+                            "Kiro: {} in {} is not UTF-8; skipped",
+                            name.display(),
+                            dir.display()
+                        );
+                    }
                 }
-            })
-        })
-        .filter_map(|entry| entry.file_name().into_string().ok())
-        .collect();
+            }
+            Ok(_) => {}
+            Err(error) => log::warn!(
+                "Kiro: {} in {} cannot be inspected: {error}",
+                entry.file_name().to_string_lossy(),
+                dir.display()
+            ),
+        }
+    }
     names.sort();
     names
 }
@@ -437,6 +485,7 @@ fn messages_of(
     candidate: &Candidate,
     session: &StoredSession,
 ) -> Result<Vec<ClaudeMessage>, String> {
+    ensure_real_folders(root, candidate)?;
     let fallback = session.last_time().map(iso).unwrap_or_default();
     let model = session.model.as_deref();
     let id = session.actual_id.as_str();
@@ -446,6 +495,28 @@ fn messages_of(
     };
     for_each_line(&candidate.messages, root, |line| state.feed(line))?;
     Ok(state.finish())
+}
+
+/// A session's folders below the (canonical) store root must be real folders:
+/// a link to another folder inside the root is as unwanted as one leading
+/// out. Discovery already skips them; a direct load by address checks here.
+fn ensure_real_folders(root: &Path, candidate: &Candidate) -> Result<(), String> {
+    let relative = candidate
+        .messages
+        .parent()
+        .and_then(|folder| folder.strip_prefix(root).ok())
+        .ok_or_else(|| format!("{}: outside the Kiro sessions root", candidate.locator))?;
+    let mut folder = root.to_path_buf();
+    for part in relative.components() {
+        folder.push(part);
+        if !is_real_dir(&folder) {
+            return Err(format!(
+                "{}: not a regular folder (a link is never followed)",
+                folder.display()
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// Stream the non-empty lines of a transcript, opened without following a
@@ -512,6 +583,8 @@ struct Converter<'a> {
     clock: String,
     pending: Option<Pending>,
     next_tool: usize,
+    /// Ids of CLI tool calls not answered yet, for a result that names none.
+    open_tools: Vec<String>,
 }
 
 impl<'a> Converter<'a> {
@@ -530,6 +603,7 @@ impl<'a> Converter<'a> {
             clock: fallback,
             pending: None,
             next_tool: 0,
+            open_tools: Vec::new(),
         }
     }
 
@@ -616,7 +690,13 @@ impl<'a> Converter<'a> {
                 for part in parts {
                     match part.get("kind").and_then(Value::as_str) {
                         Some("text") => blocks.extend(text_block(part.get("data"))),
-                        Some("toolUse") => blocks.push(cli_tool_use(part.get("data"))),
+                        Some("toolUse") => {
+                            let call = cli_tool_use(part.get("data"));
+                            if let Some(id) = call["id"].as_str().filter(|id| !id.is_empty()) {
+                                self.open_tools.push(id.to_string());
+                            }
+                            blocks.push(call);
+                        }
                         _ => {}
                     }
                 }
@@ -625,17 +705,54 @@ impl<'a> Converter<'a> {
                 self.push(uuid, when, "assistant", blocks);
             }
             "ToolResults" => {
-                let blocks: Vec<Value> = parts
+                let mut blocks: Vec<Value> = Vec::new();
+                for part in parts
                     .iter()
                     .filter(|part| part.get("kind").and_then(Value::as_str) == Some("toolResult"))
-                    .map(|part| cli_tool_result(part.get("data")))
-                    .collect();
+                {
+                    let result = cli_tool_result(part.get("data"));
+                    if let Some(id) = result["tool_use_id"].as_str() {
+                        self.open_tools.retain(|open| open != id);
+                    }
+                    blocks.push(result);
+                }
+                if blocks.is_empty() {
+                    blocks.extend(self.cli_text_result(parts, data.get("results")));
+                }
                 let uuid = message_id.map_or_else(|| self.generated_id("user"), str::to_string);
                 self.push(uuid, when, "user", blocks);
             }
             "Clear" => self.push_clear(message_id, when),
             _ => {}
         }
+    }
+
+    /// A `ToolResults` event in the other shape the pinned codeburn fixture
+    /// shows: plain `text` parts, and a `results` map keyed by tool-use id
+    /// (values opaque). The text is the output; it is tied to a call only when
+    /// that is unambiguous: the map's single key, else the single call still
+    /// unanswered.
+    fn cli_text_result(&mut self, parts: &[Value], results: Option<&Value>) -> Option<Value> {
+        let text = parts
+            .iter()
+            .filter(|part| part.get("kind").and_then(Value::as_str) == Some("text"))
+            .filter_map(|part| part.get("data").and_then(Value::as_str))
+            .collect::<Vec<_>>()
+            .join("\n");
+        if text.is_empty() {
+            return None;
+        }
+        let keys: Vec<&String> = results
+            .and_then(Value::as_object)
+            .map(|map| map.keys().collect())
+            .unwrap_or_default();
+        let id = match (keys.as_slice(), self.open_tools.as_slice()) {
+            ([only], _) => (*only).clone(),
+            ([], [only]) => only.clone(),
+            _ => String::new(),
+        };
+        self.open_tools.retain(|open| *open != id);
+        Some(json!({"type": "tool_result", "tool_use_id": id, "content": text}))
     }
 
     /// The `/clear` marker, shown as a local-command notice.
