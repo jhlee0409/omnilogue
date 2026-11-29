@@ -366,9 +366,7 @@ fn scan_conn(conn: &Connection, fallback: &str) -> Result<Vec<ClaudeProject>, St
         grouped[i].1 += 1;
         grouped[i].2 = grouped[i].2.max(updated);
     }
-    grouped.sort_by(|a, b| b.2.cmp(&a.2).then_with(|| a.0.cmp(&b.0)));
-
-    Ok(grouped
+    let mut projects: Vec<ClaudeProject> = grouped
         .into_iter()
         .map(|(key, count, updated)| ClaudeProject {
             name: project_name_for(&key),
@@ -382,7 +380,15 @@ fn scan_conn(conn: &Connection, fallback: &str) -> Result<Vec<ClaudeProject>, St
             storage_type: Some("sqlite".to_string()),
             custom_directory_label: None,
         })
-        .collect())
+        .collect();
+    // Newest first by the time the project shows (a project without a valid
+    // update shows the fallback), ties by key. The times share one format.
+    projects.sort_by(|a, b| {
+        b.last_modified
+            .cmp(&a.last_modified)
+            .then_with(|| a.actual_path.cmp(&b.actual_path))
+    });
+    Ok(projects)
 }
 
 /// Load sessions for a Kiro project, across all stores.
@@ -413,7 +419,9 @@ fn sessions_all(
         // The project a file session belongs to is decided as the scan decides
         // it, so a folder Classic knows under two spellings lists (and counts)
         // it under one.
-        let keys = conn.map(sqlite_keys).unwrap_or_default();
+        let keys = conn
+            .map(|conn| sqlite_keys(conn, fallback))
+            .unwrap_or_default();
         let project_name = project_name_for(key);
         sessions.extend(
             stored
@@ -605,7 +613,13 @@ pub fn search(query: &str, limit: usize) -> Result<Vec<ClaudeMessage>, String> {
     }
     let home = kiro_files::kiro_home();
     let conn = open_db_or_files(home.as_deref())?;
-    search_all(conn.as_ref(), home.as_deref(), query, limit)
+    search_all(
+        conn.as_ref(),
+        home.as_deref(),
+        query,
+        limit,
+        &db_mtime_iso(),
+    )
 }
 
 fn search_all(
@@ -613,6 +627,7 @@ fn search_all(
     home: Option<&Path>,
     query: &str,
     limit: usize,
+    fallback: &str,
 ) -> Result<Vec<ClaudeMessage>, String> {
     let mut results = match conn {
         Some(conn) => classic_or_files(search_conn(conn, query, limit), || {
@@ -623,7 +638,9 @@ fn search_all(
     let Some(home) = home.filter(|_| results.len() < limit) else {
         return Ok(results);
     };
-    let keys = conn.map(sqlite_keys).unwrap_or_default();
+    let keys = conn
+        .map(|conn| sqlite_keys(conn, fallback))
+        .unwrap_or_default();
     let query_lower = query.to_lowercase();
     for stored in kiro_files::list_sessions(home) {
         if results.len() >= limit {
@@ -658,8 +675,8 @@ fn search_all(
 /// `normalized key → key` of the Classic projects, chosen in the order the
 /// project list shows them ([`scan_conn`]'s), so the scan, the session list
 /// and search name the same project for a folder spelled two ways.
-fn sqlite_keys(conn: &Connection) -> HashMap<String, String> {
-    scan_conn(conn, "")
+fn sqlite_keys(conn: &Connection, fallback: &str) -> HashMap<String, String> {
+    scan_conn(conn, fallback)
         .map(|projects| sqlite_key_map(projects.iter().map(|p| p.actual_path.as_str())))
         .unwrap_or_default()
 }
@@ -1173,7 +1190,7 @@ mod tests {
         let home = kiro_home_fixture();
         let conn = conn_with(&[("/work/app", "conv-1", NEEDLE_VALUE, "1", "2")]);
 
-        let hits = search_all(Some(&conn), Some(home.path()), "NEEDLE", 50).unwrap();
+        let hits = search_all(Some(&conn), Some(home.path()), "NEEDLE", 50, "").unwrap();
         let mut ids: Vec<_> = hits.iter().map(|m| m.session_id.as_str()).collect();
         ids.sort_unstable();
         // SQLite prompt, CLI prompt, `sess_` user message, `sess_` tool call input.
@@ -1187,13 +1204,13 @@ mod tests {
             );
         }
         assert_eq!(
-            search_all(Some(&conn), Some(home.path()), "needle", 2)
+            search_all(Some(&conn), Some(home.path()), "needle", 2, "")
                 .unwrap()
                 .len(),
             2
         );
         // Tool results are searched too.
-        let hits = search_all(None, Some(home.path()), "a.txt", 10).unwrap();
+        let hits = search_all(None, Some(home.path()), "a.txt", 10, "").unwrap();
         assert_eq!(hits.len(), 1);
     }
 
@@ -1325,7 +1342,7 @@ mod tests {
         assert_eq!(projects.len(), 2);
         let sessions = sessions_all(Some(&broken), Some(home.path()), "/work/app", "").unwrap();
         assert_eq!(sessions.len(), 2);
-        let hits = search_all(Some(&broken), Some(home.path()), "needle", 10).unwrap();
+        let hits = search_all(Some(&broken), Some(home.path()), "needle", 10, "").unwrap();
         assert!(!hits.is_empty());
 
         // With no file store to serve the request, the Classic error stands.
@@ -1333,7 +1350,7 @@ mod tests {
         for home in [Some(empty.path()), None] {
             assert!(scan_all(Some(&broken), home, "").is_err());
             assert!(sessions_all(Some(&broken), home, "/work/app", "").is_err());
-            assert!(search_all(Some(&broken), home, "needle", 10).is_err());
+            assert!(search_all(Some(&broken), home, "needle", 10, "").is_err());
         }
     }
 
@@ -1367,7 +1384,7 @@ mod tests {
         assert_eq!(listed("/work/app/").len(), 3);
         assert_eq!(listed("/work/app"), ["kiro://c1"]);
 
-        let hits = search_all(Some(&conn), Some(home.path()), "needle", 50).unwrap();
+        let hits = search_all(Some(&conn), Some(home.path()), "needle", 50, "").unwrap();
         for hit in hits
             .iter()
             .filter(|m| m.session_id == "cli-1" || m.session_id == "sess-uuid-1")
@@ -1416,7 +1433,7 @@ mod tests {
         let messages = kiro_files::load_messages(tmp.path(), "cli/single").unwrap();
         assert_eq!(blocks(&messages[1])[0]["tool_use_id"], "x");
         // Searchable like any other tool result.
-        let hits = search_all(None, Some(tmp.path()), "file contents", 5).unwrap();
+        let hits = search_all(None, Some(tmp.path()), "file contents", 5, "").unwrap();
         assert_eq!(hits.len(), 1);
     }
 
@@ -1463,5 +1480,47 @@ mod tests {
             locators.contains(&"sess/ws1/sess_one".to_string()),
             "{locators:?}"
         );
+    }
+
+    #[test]
+    fn every_key_of_a_text_result_closes_its_call() {
+        let tmp = tempfile::tempdir().unwrap();
+        let events = [
+            r#"{"version":"1","kind":"AssistantMessage","data":{"message_id":"m1","content":[{"kind":"toolUse","data":{"toolUseId":"a","name":"read","input":{}}},{"kind":"toolUse","data":{"toolUseId":"b","name":"read","input":{}}}]}}"#,
+            // Two keys: the text is tied to neither, but both calls are answered.
+            r#"{"version":"1","kind":"ToolResults","data":{"message_id":"m2","content":[{"kind":"text","data":"both"}],"results":{"a":{},"b":{}}}}"#,
+            r#"{"version":"1","kind":"AssistantMessage","data":{"message_id":"m3","content":[{"kind":"toolUse","data":{"toolUseId":"c","name":"read","input":{}}}]}}"#,
+            r#"{"version":"1","kind":"ToolResults","data":{"message_id":"m4","content":[{"kind":"text","data":"only c is open"}]}}"#,
+        ];
+        write(
+            &tmp.path().join("sessions/cli/multi.jsonl"),
+            &events.join("\n"),
+        );
+        let messages = kiro_files::load_messages(tmp.path(), "cli/multi").unwrap();
+        assert_eq!(blocks(&messages[1])[0]["tool_use_id"], "");
+        assert_eq!(blocks(&messages[1])[0]["content"], "both");
+        assert_eq!(blocks(&messages[3])[0]["tool_use_id"], "c");
+    }
+
+    #[test]
+    fn projects_are_ordered_by_the_time_they_show_fallback_included() {
+        let conn = conn_with(&[
+            (
+                "/work/dated",
+                "c1",
+                NEEDLE_VALUE,
+                "1",
+                "2026-05-01T10:00:00Z",
+            ),
+            ("/work/undated", "c2", NEEDLE_VALUE, "1", "not a time"),
+        ]);
+        // The undated project shows the (newer) fallback, so it comes first.
+        let projects = scan_conn(&conn, "2026-06-01T00:00:00.000Z").unwrap();
+        let order: Vec<_> = projects.iter().map(|p| p.actual_path.as_str()).collect();
+        assert_eq!(order, ["/work/undated", "/work/dated"]);
+        // An older fallback puts it last.
+        let projects = scan_conn(&conn, "2026-01-01T00:00:00.000Z").unwrap();
+        let order: Vec<_> = projects.iter().map(|p| p.actual_path.as_str()).collect();
+        assert_eq!(order, ["/work/dated", "/work/undated"]);
     }
 }

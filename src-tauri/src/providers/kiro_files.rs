@@ -751,7 +751,11 @@ impl<'a> Converter<'a> {
             ([], [only]) => only.clone(),
             _ => String::new(),
         };
-        self.open_tools.retain(|open| *open != id);
+        // Each key of `results` is a call this event delivers a result for
+        // (the fixture keys it by tool-use id), so it is answered whether or
+        // not the text can be tied to it.
+        self.open_tools
+            .retain(|open| *open != id && !keys.contains(&open));
         Some(json!({"type": "tool_result", "tool_use_id": id, "content": text}))
     }
 
