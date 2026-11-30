@@ -1247,6 +1247,11 @@ mod tests {
         assert_eq!(a.activity_data, b.activity_data, "activity_data");
         assert_eq!(a.model_usage, b.model_usage, "model_usage");
         assert_eq!(
+            context_buckets(&a.model_context_usage),
+            context_buckets(&b.model_context_usage),
+            "model_context_usage"
+        );
+        assert_eq!(
             a.session_duration_minutes, b.session_duration_minutes,
             "session_duration_minutes"
         );
@@ -1505,6 +1510,90 @@ mod tests {
         );
         assert_project_stats_eq(&billing_again, &billing);
         assert_project_stats_eq(&conversation_again, &conversation);
+    }
+
+    /// Every context bucket: (model, `rates_until`, tier) -> (input, output).
+    fn context_buckets(
+        usage: &ModelContextUsageMap,
+    ) -> BTreeMap<(String, Option<String>, u64), (u64, u64)> {
+        usage
+            .iter()
+            .flat_map(|(model, buckets)| {
+                buckets.values().map(move |bucket| {
+                    (
+                        (
+                            model.clone(),
+                            bucket.rates_until.clone(),
+                            bucket.min_context_tokens,
+                        ),
+                        (bucket.input_tokens, bucket.output_tokens),
+                    )
+                })
+            })
+            .collect()
+    }
+
+    fn gemini_line(uuid: &str, ts: &str, input: u64) -> String {
+        let ts_field = if ts.is_empty() {
+            String::new()
+        } else {
+            format!(r#""timestamp":"{ts}","#)
+        };
+        format!(
+            r#"{{"uuid":"{uuid}","sessionId":"s1",{ts_field}"type":"assistant","message":{{"role":"assistant","content":[{{"type":"text","text":"ok"}}],"id":"m-{uuid}","model":"gemini-2.5-pro","usage":{{"input_tokens":{input},"output_tokens":1}}}}}}"#
+        )
+    }
+
+    #[test]
+    /// The cold global scan and the cached composition bucket a model's rows
+    /// by the table's rate period of their UTC day (`gemini-2.5-pro`: periods
+    /// until 2026-11-30 and 2026-12-31); an undated row has no period.
+    fn test_global_scan_and_composition_bucket_rows_by_rate_period() {
+        let temp_dir = TempDir::new().expect("temp dir");
+        let project_dir = temp_dir.path().join("demo-project");
+        fs::create_dir_all(&project_dir).expect("project dir");
+        let file = project_dir.join("session-gemini.jsonl");
+        write_session(
+            &file,
+            &[
+                gemini_line("g1", "2026-11-30T23:59:59Z", 100),
+                gemini_line("g2", "2026-12-01T00:00:00Z", 200),
+                gemini_line("g3", "2027-01-01T00:00:00Z", 300),
+                gemini_line("g4", "", 400),
+            ],
+        );
+
+        let scanned = scan_session_file_for_global_stats(
+            &file,
+            &root_of(&file),
+            file.parent().unwrap(),
+            StatsMode::BillingTotal,
+            None,
+            None,
+        )
+        .expect("scan produces stats");
+        let model = "gemini-2.5-pro".to_string();
+        let expected: BTreeMap<_, _> = [
+            ((model.clone(), None, 0), (700, 2)),
+            ((model.clone(), Some("2026-11-30".to_string()), 0), (100, 1)),
+            ((model, Some("2026-12-31".to_string()), 0), (200, 1)),
+        ]
+        .into_iter()
+        .collect();
+        assert_eq!(context_buckets(&scanned.model_context_usage), expected);
+
+        let aggregate =
+            build_global_file_aggregate(&opened(&file), StatsMode::BillingTotal).unwrap();
+        let Composed::Ready(composed) = compose_global(
+            &aggregate,
+            "demo-project".into(),
+            file.parent().unwrap().to_string_lossy().to_string(),
+            None,
+            None,
+        ) else {
+            panic!("unfiltered composition must be ready");
+        };
+        assert_eq!(context_buckets(&composed.model_context_usage), expected);
     }
 
     #[test]
