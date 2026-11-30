@@ -42,6 +42,17 @@ export const calculateGrowthTrend = (
  * threshold. `cacheWrite` is the 5-minute/default write rate;
  * `cacheWriteOneHour` is optional because not every provider publishes a
  * separate one-hour cache rate.
+ *
+ * Providers also change list prices on a fixed date (a promotion ends, a
+ * deprecated model is routed to another). An entry's own rates are the
+ * current (latest known) ones; `earlierRates` lists the rate sets that applied
+ * before, each up to and including its `until` date, ascending. A period is a
+ * full `ModelPricing` that replaces the entry's rates whole, context and
+ * service tiers included. The backend decides which period a request falls
+ * in from the request's **UTC** calendar day and sends it as the bucket's
+ * `rates_until` (`ratesUntil` here); no `ratesUntil`, or one the entry does
+ * not list, is the entry's own rates. Add a scheduled change as described in
+ * `docs/pricing-sources/README.md`.
  */
 export interface ModelPricing {
   input: number;
@@ -52,6 +63,11 @@ export interface ModelPricing {
   cacheWriteOneHour?: number | null;
   contextTiers?: ModelPricing[];
   serviceTiers?: Record<string, ModelPricing>;
+}
+
+/** One `earlierRates` period: the rates up to and including `until` (UTC, `YYYY-MM-DD`). */
+export interface EarlierModelPricing extends ModelPricing {
+  until: string;
 }
 
 interface ModelPricingEntry extends ModelPricing {
@@ -65,6 +81,8 @@ interface ModelPricingEntry extends ModelPricing {
   /** Provider-recommended replacement model id, when announced with the retirement. */
   replacedBy?: string;
   note?: string;
+  /** Rate sets before the entry's own rates, ascending by `until`. */
+  earlierRates?: EarlierModelPricing[];
 }
 
 interface ModelPricingTable {
@@ -81,6 +99,11 @@ export interface ModelPriceOptions {
   cacheWriteTtl?: CacheWriteTtl;
   /** Provider billing tier, e.g. OpenAI's `standard` or `fast`. */
   serviceTier?: string;
+  /**
+   * `until` of the `earlierRates` period the request falls in (the bucket's
+   * `rates_until`); absent is the model's own, latest rates.
+   */
+  ratesUntil?: string;
   /** Providers such as Gemini and OpenCode may expose reasoning separately from output. */
   reasoningTokens?: number;
 }
@@ -145,6 +168,7 @@ const findModelPricing = (
   providerId?: string,
   contextTokens = 0,
   serviceTier?: string,
+  ratesUntil?: string,
 ): ModelPricing | null => {
   // A provider id is part of the billing identity. These products can route
   // the same model through a subscription, proxy, or markup that cannot be
@@ -165,7 +189,11 @@ const findModelPricing = (
   const normalizedServiceTier = rawServiceTier === "priority" ? "fast" : rawServiceTier;
   const candidates = SORTED_MODEL_PRICING_ENTRIES
     .filter(([key]) => matchesModelKey(normalizedModelName, key))
-    .flatMap(([key, basePricing]) => {
+    .flatMap(([key, entry]) => {
+      const basePricing: ModelPricing =
+        (ratesUntil === undefined
+          ? undefined
+          : entry.earlierRates?.find((period) => period.until === ratesUntil)) ?? entry;
       const pricing = normalizedServiceTier
         ? basePricing.serviceTiers?.[normalizedServiceTier] ?? basePricing
         : basePricing;
@@ -248,6 +276,7 @@ export const calculateModelPrice = (
     options.providerId,
     options.contextTokens ?? 0,
     options.serviceTier,
+    options.ratesUntil,
   );
 
   if (!modelPricing) return null;

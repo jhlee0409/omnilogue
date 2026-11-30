@@ -6,8 +6,10 @@
  * this matrix pins it on every rate row of every model in
  * `src/data/model-pricing.json` — base rates, each context tier at and just
  * below its threshold, each service tier and its context tiers, a dated and
- * decorated name — plus the bucket rules (source cost, source-cost-only
- * providers, token-unsupported models, name forms).
+ * decorated name, and the same rows again for every `earlierRates` period (a
+ * bucket whose `rates_until` names the period) — plus the bucket rules (source
+ * cost, source-cost-only providers, token-unsupported models, name forms, an
+ * unknown period).
  *
  * `pricing_matrix_tests.rs` writes the fixture with the Rust price of every
  * case; each case is rebuilt here and priced with `summarizeBucketCost`. Both
@@ -26,6 +28,8 @@ interface MatrixCase {
   model: string;
   provider?: string;
   tier?: string;
+  /** `rates_until` of every context bucket: the earlier period to price in. */
+  rates_until?: string;
   /** One context bucket per entry (its `min_context_tokens`); absent = totals only. */
   contexts?: number[];
   /** Absent = `estimate`. */
@@ -38,6 +42,7 @@ interface MatrixCase {
 interface TableRow {
   contextTiers?: unknown[];
   serviceTiers?: Record<string, { contextTiers?: unknown[] }>;
+  earlierRates?: TableRow[];
 }
 
 const cases = matrix.cases as unknown as MatrixCase[];
@@ -50,8 +55,9 @@ const tokensPerBucket =
   tokens.cache_read +
   tokens.reasoning;
 
-const contextBucket = (minContextTokens: number): ModelContextStats => ({
+const contextBucket = (minContextTokens: number, ratesUntil?: string): ModelContextStats => ({
   min_context_tokens: minContextTokens,
+  ...(ratesUntil === undefined ? {} : { rates_until: ratesUntil }),
   token_count: tokensPerBucket,
   input_tokens: tokens.input,
   output_tokens: tokens.output,
@@ -79,7 +85,9 @@ const bucketOf = (c: MatrixCase): PricedModelStats => {
       cache_read_tokens: tokens.cache_read * n,
       reasoning_tokens: tokens.reasoning * n,
       ...(c.cost_usd === undefined ? {} : { cost_usd: c.cost_usd }),
-      ...(c.contexts === undefined ? {} : { context_breakdown: c.contexts.map(contextBucket) }),
+      ...(c.contexts === undefined
+        ? {}
+        : { context_breakdown: c.contexts.map((min) => contextBucket(min, c.rates_until)) }),
     },
   };
 };
@@ -96,21 +104,45 @@ const frontendPrice = (c: MatrixCase): { price: number | null; onItsSide: boolea
   return { price: summary.totalEstimatedCost, onItsSide: side === summary.totalEstimatedCost };
 };
 
+/** The counts of rate rows of a list of rate sets (the models' own, or their earlier periods). */
+const rowCounts = (sets: TableRow[]) => {
+  const services = sets.flatMap((set) => Object.values(set.serviceTiers ?? {}));
+  return {
+    contextTiers: sets.reduce((n, set) => n + (set.contextTiers?.length ?? 0), 0),
+    serviceTiers: services.length,
+    serviceTierContextTiers: services.reduce((n, tier) => n + (tier.contextTiers?.length ?? 0), 0),
+  };
+};
+
 describe("pricing drift matrix: ranking.rs against summarizeBucketCost", () => {
-  it("covers every model and tier of the price table (regenerate when this fails)", () => {
+  it("covers every model, period and tier of the price table (regenerate when this fails)", () => {
     const rows = Object.entries(pricingTable.models as Record<string, TableRow>);
-    const serviceTiers = rows.flatMap(([, row]) => Object.values(row.serviceTiers ?? {}));
+    const own = rowCounts(rows.map(([, row]) => row));
+    const periods = rows.flatMap(([, row]) => row.earlierRates ?? []);
+    const earlier = rowCounts(periods);
     expect(matrix.coverage).toEqual({
       models: rows.length,
-      context_tiers: rows.reduce((n, [, row]) => n + (row.contextTiers?.length ?? 0), 0),
-      service_tiers: serviceTiers.length,
-      service_tier_context_tiers: serviceTiers.reduce(
-        (n, tier) => n + (tier.contextTiers?.length ?? 0),
-        0,
-      ),
+      context_tiers: own.contextTiers,
+      service_tiers: own.serviceTiers,
+      service_tier_context_tiers: own.serviceTierContextTiers,
+      earlier_rates: periods.length,
+      earlier_rate_context_tiers: earlier.contextTiers,
+      earlier_rate_service_tiers: earlier.serviceTiers,
+      earlier_rate_service_tier_context_tiers: earlier.serviceTierContextTiers,
     });
     const caseModels = new Set(cases.map((c) => c.model));
     expect(rows.map(([key]) => key).filter((key) => !caseModels.has(key))).toEqual([]);
+  });
+
+  it("pins every earlier period: a case per period, priced in the period", () => {
+    for (const [key, row] of Object.entries(pricingTable.models)) {
+      for (const period of "earlierRates" in row ? row.earlierRates : []) {
+        const base = cases.find((c) => c.rule === `${key} until ${period.until}: base rates`);
+        expect(base, `${key} until ${period.until}`).toBeDefined();
+        expect(base?.rates_until).toBe(period.until);
+        expect(base?.cost, `${key} until ${period.until} is priced`).not.toBeNull();
+      }
+    }
   });
 
   it("prices every case to the same f64 as the Rust mirror", () => {

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **API cost estimates use the rate in effect on the day of each request** (desktop and WebUI). The price table held one rate per model, so when a provider changed a list price on a fixed date (a promotion ending, a deprecated model routed to another), every past request was repriced at the new rate, or all of them at the old one. The table can now record the earlier rates with the last day each one applied (`earlierRates`), and usage is split by that day before it is priced: each request is billed at the rate of its UTC calendar day, and a request with no timestamp at the latest rate. Recorded now: Gemini 4 Carbon and Argon ($2 / $10 per 1M input / output tokens through 2026-11-30, $4 / $20 after), Gemini 3.8, 3.7 and 3.6 Flash ($0.75 / $3.75 through 2026-12-31, $1.50 / $7.50 after), and Gemini 2.5 Pro and Flash, whose requests are routed to Gemini 3.8 Flash and Gemini 3.5 Flash-Lite from 2026-12-01 and billed at those rates. The pricing watch compares the rates in effect today and lists the scheduled changes. GPT-5.6 Sol is unchanged: OpenAI has not published the rate after its promotion. (#647)
+
 ## [2.2.3] - 2026-11-29
 
 ### Fixed

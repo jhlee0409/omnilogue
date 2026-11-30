@@ -2,7 +2,7 @@
 //! §3–§6, §9) and cap the session list (ADR 0003). Pure: no file access.
 
 use super::contribution::{Contribution, FileBucket};
-use super::ranking::{self, RankKey};
+use super::ranking::{self, RankKey, RatePeriods};
 use super::sources::{records_sidechains, ProviderScan, SessionInput};
 use super::{
     IntervalUsage, PricedModelStats, PricingSource, ProviderCoverage, SessionRef, SessionRemainder,
@@ -10,11 +10,16 @@ use super::{
 };
 use crate::commands::stats::{stats_provider_id, StatsProvider, UNKNOWN_MODEL_NAME};
 use crate::models::{ModelContextStats, ModelStats};
+use chrono::DateTime;
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, HashMap};
 
 /// Bucket key of the response: (provider, model, service tier, pricing source).
 type BucketKey = (&'static str, String, Option<String>, PricingSource);
+
+/// Context bucket key inside a model: the table's earlier rate period the
+/// requests fall in (`None` = latest rates) and the long-context tier.
+type ContextKey = (Option<&'static str>, u64);
 
 #[derive(Default, Clone)]
 struct BucketTotals {
@@ -25,11 +30,11 @@ struct BucketTotals {
     cache_read: u64,
     reasoning: u64,
     cost_usd: f64,
-    context: BTreeMap<u64, ModelContextStats>,
+    context: BTreeMap<ContextKey, ModelContextStats>,
 }
 
 impl BucketTotals {
-    fn add(&mut self, contribution: &Contribution) {
+    fn add(&mut self, contribution: &Contribution, rates_until: Option<&'static str>) {
         let t = contribution.tokens;
         let total = t.total();
         let cache_1h = u64::from(t.cache_creation_1h.min(t.cache_creation));
@@ -41,7 +46,7 @@ impl BucketTotals {
         self.cache_read += u64::from(t.cache_read);
         self.reasoning += u64::from(t.reasoning);
         self.cost_usd += contribution.cost_usd;
-        let context = self.context_tier(u64::from(contribution.context_tier));
+        let context = self.context_tier((rates_until, u64::from(contribution.context_tier)));
         context.token_count += total;
         context.input_tokens += u64::from(t.input);
         context.output_tokens += u64::from(t.output);
@@ -61,8 +66,8 @@ impl BucketTotals {
         self.cache_read += other.cache_read;
         self.reasoning += other.reasoning;
         self.cost_usd += other.cost_usd;
-        for (tier, other) in other.context {
-            let context = self.context_tier(tier);
+        for (key, other) in other.context {
+            let context = self.context_tier(key);
             context.token_count += other.token_count;
             context.input_tokens += other.input_tokens;
             context.output_tokens += other.output_tokens;
@@ -74,11 +79,12 @@ impl BucketTotals {
         }
     }
 
-    fn context_tier(&mut self, tier: u64) -> &mut ModelContextStats {
+    fn context_tier(&mut self, key: ContextKey) -> &mut ModelContextStats {
         self.context
-            .entry(tier)
+            .entry(key)
             .or_insert_with(|| ModelContextStats {
-                min_context_tokens: tier,
+                min_context_tokens: key.1,
+                rates_until: key.0.map(str::to_string),
                 ..ModelContextStats::default()
             })
     }
@@ -92,7 +98,13 @@ impl BucketTotals {
 struct BucketMap(BTreeMap<BucketKey, BucketTotals>);
 
 impl BucketMap {
-    fn add(&mut self, provider: &'static str, bucket: &FileBucket, contribution: &Contribution) {
+    fn add(
+        &mut self,
+        provider: &'static str,
+        bucket: &FileBucket,
+        contribution: &Contribution,
+        rates_until: Option<&'static str>,
+    ) {
         let key = (
             provider,
             bucket
@@ -102,7 +114,10 @@ impl BucketMap {
             bucket.service_tier.clone(),
             bucket.pricing_source,
         );
-        self.0.entry(key).or_default().add(contribution);
+        self.0
+            .entry(key)
+            .or_default()
+            .add(contribution, rates_until);
     }
 
     fn merge(&mut self, other: BucketMap) {
@@ -253,6 +268,13 @@ pub(super) fn aggregate(
         let mut last_ts = i64::MIN;
         for file in &session.files {
             undated_rows += file.undated_rows;
+            // The table's rate periods of each model bucket, looked up once
+            // per file rather than once per row.
+            let periods: Vec<Option<&RatePeriods>> = file
+                .buckets
+                .iter()
+                .map(|bucket| bucket.model.as_deref().and_then(ranking::rate_periods))
+                .collect();
             for contribution in &file.contributions {
                 let Some(index) = interval_of(intervals, contribution.ts_ms) else {
                     continue;
@@ -270,8 +292,13 @@ pub(super) fn aggregate(
                     continue;
                 };
                 let bucket = &file.buckets[bucket_index];
-                totals.buckets.add(provider, bucket, contribution);
-                buckets.add(provider, bucket, contribution);
+                let rates_until = periods[bucket_index].and_then(|periods| {
+                    periods.until_for(DateTime::from_timestamp_millis(contribution.ts_ms)?)
+                });
+                totals
+                    .buckets
+                    .add(provider, bucket, contribution, rates_until);
+                buckets.add(provider, bucket, contribution, rates_until);
                 if bucket.model.is_none() {
                     unknown_model_tokens += contribution.tokens.total();
                 }

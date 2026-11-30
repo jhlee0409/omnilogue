@@ -2,6 +2,23 @@
 
 **Verified on:** 2026-09-02
 
+## 2026-11-30: dated rate periods
+
+Checked on 2026-11-30 against https://ai.google.dev/gemini-api/docs/pricing (read as markdown). Every number below matched the table; none differed. `verifiedAt` and `auditedAt` are unchanged because this was a check of the scheduled changes only, not a full audit.
+
+Google changes these rates on fixed dates, so the table keeps the old rates as `earlierRates` (see [README.md](README.md#dated-rates-earlierrates)) and a request is priced at the rate in effect on its UTC day:
+
+| Model ID | Through (inclusive, UTC) | Input / output / cache read (USD/1M) | From the next day |
+|---|---|---|---|
+| gemini-4-carbon, gemini-4-argon | 2026-11-30 | 2.00 / 10.00 / 0.10 | 4.00 / 20.00 / 0.20 |
+| gemini-3.8-flash, gemini-3.7-flash, gemini-3.6-flash | 2026-12-31 | 0.75 / 3.75 / 0.075 | 1.50 / 7.50 / 0.15 |
+| gemini-2.5-pro | 2026-11-30 | 1.25 / 10.00 / 0.125 (above 200k: 2.50 / 15.00 / 0.25) | gemini-3.8-flash's rates: 0.75 / 3.75 / 0.075 through 2026-12-31, then 1.50 / 7.50 / 0.15 |
+| gemini-2.5-flash | 2026-11-30 | 0.30 / 2.50 / 0.03 | gemini-3.5-flash-lite's rates: 0.30 / 2.50 / 0.03 (no change today; the period keeps the own rates apart so a later change to gemini-3.5-flash-lite does not reprice older requests) |
+
+- The pricing page says that from 2026-12-01 requests to `gemini-2.5-pro` and `gemini-2.5-flash` are routed to `gemini-3.8-flash` and `gemini-3.5-flash-lite` and billed at their rates. The table prices the routed requests under the model id that was requested, so the history of `gemini-2.5-pro` keeps its old 200k long-context tier up to 2026-11-30 and has none after it (`gemini-3.8-flash` has no long-context tier).
+- Only the Standard rate is tabulated; the page's Batch, Flex and Priority rows move on the same dates (for example Priority $3.60 → $7.20 input for the Gemini 4 models) and are not priced by the table.
+- `gemini-3.7-flash` is not on the pricing page any more (the page lists 3.8 and 3.6 Flash); its row follows the schedule recorded on 2026-09-02 until the page says otherwise.
+
 ## Sources
 
 - https://ai.google.dev/gemini-api/docs/pricing (accessed 2026-09-02)

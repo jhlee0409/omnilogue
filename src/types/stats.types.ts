@@ -106,6 +106,11 @@ export interface ToolUsageStats {
 export interface ModelContextStats {
   /** Minimum prompt-context size represented by this bucket. Zero is default/short context. */
   min_context_tokens: number;
+  /**
+   * `until` (UTC `YYYY-MM-DD`) of the price table's earlier rate period this
+   * bucket's requests fall in; absent is the model's own, latest rates.
+   */
+  rates_until?: string;
   token_count: number;
   input_tokens: number;
   output_tokens: number;

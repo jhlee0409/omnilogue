@@ -1201,3 +1201,93 @@ async fn sessions_are_ranked_by_cost_not_tokens() {
     assert_eq!(order, ["expensive-light", "mid", "cheap-haiku-heavy"]);
     assert_eq!(response.session_remainder.session_count, 0);
 }
+
+// ---- dated rate periods -------------------------------------------------------
+
+const CARBON: &str = "gemini-4-carbon";
+
+/// Four 1M-input rows of `gemini-4-carbon` around the end of its promotional
+/// rate (`earlierRates[0].until` = 2026-11-30, UTC): two on that day, two
+/// after it — one of them stamped on the 30th in New York, which is already
+/// 1 December UTC.
+fn rate_period_rows() -> Vec<FixtureRow> {
+    [
+        ("early", "2026-11-30T12:00:00Z"),
+        ("last-second", "2026-11-30T23:59:59Z"),
+        ("next-day", "2026-12-01T00:00:00Z"),
+        ("new-york", "2026-11-30T23:30:00-05:00"),
+    ]
+    .into_iter()
+    .map(|(uuid, timestamp)| {
+        row("periods", uuid, timestamp)
+            .model(CARBON)
+            .tokens(1_000_000, 0, 0, 0)
+    })
+    .collect()
+}
+
+/// `(own input rate, earlier input rate)` of [`CARBON`] from the table.
+fn carbon_input_rates() -> (f64, f64) {
+    let table: serde_json::Value =
+        serde_json::from_str(include_str!("../../../../../src/data/model-pricing.json"))
+            .expect("price table");
+    let carbon = &table["models"][CARBON];
+    (
+        carbon["input"].as_f64().expect("own input"),
+        carbon["earlierRates"][0]["input"]
+            .as_f64()
+            .expect("earlier input"),
+    )
+}
+
+#[tokio::test]
+#[serial]
+async fn rows_are_bucketed_and_priced_by_the_utc_day_they_were_made() {
+    let fixture = UsageFixture::write("rate-periods", rate_period_rows());
+    let _home = HomeGuard::set(fixture.root());
+    let response = usage_breakdown(project_request(
+        &fixture,
+        vec![day("all", "2026-11-29T00:00:00Z", "2026-12-03T00:00:00Z")],
+    ))
+    .await
+    .expect("breakdown");
+
+    let models = &response.intervals[0].models;
+    assert_eq!(models.len(), 1, "one model bucket");
+    let breakdown = &models[0].stats.context_breakdown;
+    let periods: Vec<(Option<&str>, u64, u64)> = breakdown
+        .iter()
+        .map(|c| {
+            (
+                c.rates_until.as_deref(),
+                c.min_context_tokens,
+                c.input_tokens,
+            )
+        })
+        .collect();
+    assert_eq!(
+        periods,
+        [(None, 0, 2_000_000), (Some("2026-11-30"), 0, 2_000_000)],
+        "two buckets, split by period, the own rates first"
+    );
+
+    // Each bucket at its period's rate, summed: 2M at $2 and 2M at $4.
+    let (own, earlier) = carbon_input_rates();
+    assert_ne!(own, earlier);
+    let cost = ranking::session_cost(models);
+    assert!((cost - 2.0 * (own + earlier)).abs() < 1e-9, "{cost}");
+
+    // The session list and the old project summary cut the rows the same way.
+    let session = ranking::session_cost(&response.sessions[0].models);
+    assert!((session - cost).abs() < 1e-9);
+    let legacy = legacy_summary(&fixture, None, None).await;
+    let legacy_periods: Vec<(Option<&str>, u64)> = legacy.model_distribution[0]
+        .context_breakdown
+        .iter()
+        .map(|c| (c.rates_until.as_deref(), c.input_tokens))
+        .collect();
+    assert_eq!(
+        legacy_periods,
+        [(None, 2_000_000), (Some("2026-11-30"), 2_000_000)]
+    );
+}

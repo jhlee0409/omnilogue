@@ -172,6 +172,10 @@ pub struct ModelContextStats {
     /// Zero means the default/short context tier; otherwise this is the
     /// provider's minimum token threshold for the long tier.
     pub min_context_tokens: u64,
+    /// `until` (UTC `YYYY-MM-DD`) of the table's earlier rate period the
+    /// bucket's requests fall in; `None` is the model's own, latest rates.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rates_until: Option<String>,
     pub token_count: u64,
     pub input_tokens: u64,
     pub output_tokens: u64,

@@ -10,7 +10,9 @@
 //! - `sources`: scope → session files per provider, and what failed;
 //! - `aggregate`: contributions → intervals, sessions and coverage, and
 //!   the session cap with its remainder row (ADR 0003);
-//! - `ranking`: the session order of the cap, priced like the frontend.
+//! - `ranking`: the session order of the cap, priced like the frontend, and
+//!   the table's dated rate periods (`rate_period_until`), which split a
+//!   model's context buckets by the UTC day a row was made.
 //!
 //! The wire shape is pinned against the TypeScript types by the shared
 //! fixture `src/test/fixtures/usageBreakdown.contract.json`.
@@ -27,7 +29,7 @@ mod aggregate;
 mod availability;
 mod contribution;
 mod contribution_cache;
-mod ranking;
+pub(in crate::commands::stats) mod ranking;
 mod sources;
 
 #[cfg(test)]

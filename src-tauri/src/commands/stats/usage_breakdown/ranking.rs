@@ -10,17 +10,30 @@
 //! menu embeds `src/commands/manifest.json`. The value only orders sessions:
 //! it is never sent, and every cost the user sees is still the frontend's.
 //!
+//! # Dated rate periods
+//!
+//! A model entry may carry `earlierRates`: full rate sets that each applied
+//! up to and including an `until` date (**UTC** calendar day); the entry's
+//! own rates are the ones after the last `until`. [`rate_period_until`]
+//! decides, from the model and the request timestamp, which period a request
+//! falls in; the stats aggregation keys its context buckets by that value
+//! (`ModelContextStats::rates_until`), and [`table_price`] prices each bucket
+//! at the period it names. The dates come from the table, never from code,
+//! and the table is embedded at compile time, so no cache that outlives a
+//! process can hold buckets cut at other boundaries.
+//!
 //! Drift guards: the table is the same file; the two rule lists that live in
 //! TypeScript code are compared with `calculations.ts` by a test here; the
 //! golden file pins [`session_cost`] to `summarizeBucketCost` for the
 //! sessions of the golden scenarios (`usageBreakdown.reconciliation.test.ts`);
 //! and the pricing matrix pins every rate row of every model in the table —
-//! base, context tiers, service tiers and their context tiers, name
-//! matching — to the same function (`pricing_matrix_tests.rs`,
+//! base, earlier periods, context tiers, service tiers and their context
+//! tiers, name matching — to the same function (`pricing_matrix_tests.rs`,
 //! `usageBreakdown.pricingMatrix.test.ts`).
 
 use super::{PricedModelStats, PricingSource, SessionRef};
 use crate::models::ModelStats;
+use chrono::{DateTime, NaiveDate, Utc};
 use regex::RegexSet;
 use serde::Deserialize;
 use std::cmp::Ordering;
@@ -61,6 +74,10 @@ const SOURCE_COST_ONLY_PROVIDER_IDS: [&str; 7] = [
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Pricing {
+    /// Last UTC day (`YYYY-MM-DD`) an `earlierRates` period applies to;
+    /// absent on every other row.
+    #[serde(default)]
+    until: Option<String>,
     input: f64,
     output: f64,
     #[serde(default)]
@@ -74,6 +91,23 @@ struct Pricing {
     context_tiers: Vec<Pricing>,
     #[serde(default)]
     service_tiers: HashMap<String, Pricing>,
+    /// Rate sets of the periods before the entry's own rates, ascending by
+    /// `until`; each one replaces the entry's rates whole.
+    #[serde(default)]
+    earlier_rates: Vec<Pricing>,
+}
+
+impl Pricing {
+    /// The rates of the period `rates_until` names, else the entry's own.
+    fn period(&self, rates_until: Option<&str>) -> &Pricing {
+        rates_until
+            .and_then(|until| {
+                self.earlier_rates
+                    .iter()
+                    .find(|period| period.until.as_deref() == Some(until))
+            })
+            .unwrap_or(self)
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -86,6 +120,96 @@ fn price_table() -> &'static PriceTable {
     TABLE.get_or_init(|| {
         serde_json::from_str(PRICE_TABLE_JSON).expect("src/data/model-pricing.json")
     })
+}
+
+/// The `earlierRates` boundaries of one model key, ascending.
+pub(in crate::commands::stats) struct RatePeriods {
+    key: &'static str,
+    untils: Vec<(NaiveDate, &'static str)>,
+}
+
+impl RatePeriods {
+    /// The `until` of the earlier period a request made at `timestamp` falls
+    /// in: the first one whose date is on or after the request's **UTC**
+    /// calendar day. `None` means the entry's own (latest) rates.
+    pub(in crate::commands::stats) fn until_for(
+        &self,
+        timestamp: DateTime<Utc>,
+    ) -> Option<&'static str> {
+        let day = timestamp.date_naive();
+        self.untils
+            .iter()
+            .find(|(until, _)| day <= *until)
+            .map(|&(_, text)| text)
+    }
+}
+
+/// Only the model keys that have `earlierRates`, so a model without any is
+/// rejected by one pass over a handful of keys.
+fn periodic_models() -> &'static [RatePeriods] {
+    static PERIODS: OnceLock<Vec<RatePeriods>> = OnceLock::new();
+    PERIODS.get_or_init(|| {
+        price_table()
+            .models
+            .iter()
+            .filter(|(_, pricing)| !pricing.earlier_rates.is_empty())
+            .map(|(key, pricing)| RatePeriods {
+                key,
+                untils: pricing
+                    .earlier_rates
+                    .iter()
+                    .map(|period| {
+                        let text = period.until.as_deref().unwrap_or_default();
+                        let date = NaiveDate::parse_from_str(text, "%Y-%m-%d")
+                            .expect("earlierRates.until in src/data/model-pricing.json");
+                        (date, text)
+                    })
+                    .collect(),
+            })
+            .collect()
+    })
+}
+
+/// The `earlierRates` boundaries of the entry [`find_pricing`] would match
+/// for `model_name` (the longest matching key), if it has any. Provider id
+/// and token-unsupported models are not looked at: a bucket of a model that
+/// is never priced from the table carries a harmless unused period.
+pub(in crate::commands::stats) fn rate_periods(model_name: &str) -> Option<&'static RatePeriods> {
+    let normalized = normalize_model_name(model_name);
+    let segment = model_segment(&normalized);
+    let periodic = periodic_models()
+        .iter()
+        .filter(|periods| matches_model_key(segment, periods.key))
+        .max_by_key(|periods| periods.key.len())?;
+    // A longer key that has no periods owns the model
+    // (`gemini-2.5-flash-lite` is not `gemini-2.5-flash`).
+    let longer = price_table()
+        .models
+        .keys()
+        .any(|key| key.len() > periodic.key.len() && matches_model_key(segment, key));
+    (!longer).then_some(periodic)
+}
+
+/// The `until` of the earlier rate period a request of `model_name` made at
+/// `timestamp` is priced in; `None` for the entry's own rates, and for a
+/// request with no timestamp. UTC calendar day, boundary inclusive.
+pub(in crate::commands::stats) fn rate_period_until(
+    model_name: &str,
+    timestamp: Option<DateTime<Utc>>,
+) -> Option<&'static str> {
+    rate_periods(model_name)?.until_for(timestamp?)
+}
+
+/// The static copy of an `until` read back from a [`ModelStats`] (a context
+/// bucket keeps it as text). An `until` that is not a boundary of the
+/// embedded table cannot come from this process's own aggregation and is
+/// read as "own rates".
+pub(in crate::commands::stats) fn intern_rates_until(until: &str) -> Option<&'static str> {
+    periodic_models()
+        .iter()
+        .flat_map(|periods| &periods.untils)
+        .find(|(_, text)| *text == until)
+        .map(|&(_, text)| text)
 }
 
 fn unsupported_models() -> &'static RegexSet {
@@ -128,14 +252,16 @@ fn matches_model_key(segment: &str, key: &str) -> bool {
         .is_some_and(|rest| rest.is_empty() || rest.starts_with(['-', '@', ':']))
 }
 
-/// `findModelPricing`: the longest matching key; inside it the requested
-/// service tier (`priority` = `fast`) or the base rates, then the highest
-/// context tier the request reached.
+/// `findModelPricing`: the longest matching key; inside it the earlier rate
+/// period `rates_until` names (else the entry's own rates), in that period
+/// the requested service tier (`priority` = `fast`) or the base rates, then
+/// the highest context tier the request reached.
 fn find_pricing(
     model_name: &str,
     provider_id: Option<&str>,
     context_tokens: u64,
     service_tier: Option<&str>,
+    rates_until: Option<&str>,
 ) -> Option<&'static Pricing> {
     let provider = provider_id.map(|id| id.trim().to_lowercase());
     if provider.is_some_and(|id| SOURCE_COST_ONLY_PROVIDER_IDS.contains(&id.as_str())) {
@@ -161,10 +287,11 @@ fn find_pricing(
     // equal length cannot both match one segment, so this is the frontend's
     // sort-then-first.
     let mut best: Option<((usize, u64), &'static Pricing)> = None;
-    for (key, base) in &price_table().models {
+    for (key, entry) in &price_table().models {
         if !matches_model_key(segment, key) {
             continue;
         }
+        let base = entry.period(rates_until);
         let pricing = tier
             .as_deref()
             .and_then(|tier| base.service_tiers.get(tier))
@@ -218,7 +345,7 @@ fn table_price(stats: &ModelStats) -> Option<f64> {
     let provider = stats.provider_id.as_deref();
     let tier = stats.service_tier.as_deref();
     if stats.context_breakdown.is_empty() {
-        let pricing = find_pricing(&stats.model_name, provider, 0, tier)?;
+        let pricing = find_pricing(&stats.model_name, provider, 0, tier, None)?;
         return Some(token_price(
             pricing,
             [
@@ -233,7 +360,13 @@ fn table_price(stats: &ModelStats) -> Option<f64> {
     }
     let mut total = 0.0;
     for bucket in &stats.context_breakdown {
-        let pricing = find_pricing(&stats.model_name, provider, bucket.min_context_tokens, tier)?;
+        let pricing = find_pricing(
+            &stats.model_name,
+            provider,
+            bucket.min_context_tokens,
+            tier,
+            bucket.rates_until.as_deref(),
+        )?;
         let base = token_price(
             pricing,
             [
@@ -318,6 +451,7 @@ mod tests {
     ) -> ModelContextStats {
         ModelContextStats {
             min_context_tokens,
+            rates_until: None,
             token_count: input + output + cache_5m + cache_1h + cache_read + reasoning,
             input_tokens: input,
             output_tokens: output,
@@ -605,6 +739,190 @@ mod tests {
             .filter(|id| !id.is_empty())
             .collect();
         assert_eq!(providers, SOURCE_COST_ONLY_PROVIDER_IDS);
+    }
+
+    // ---- rate periods -----------------------------------------------------------
+
+    const CARBON: &str = "gemini-4-carbon";
+    const GEMINI_2_5_PRO: &str = "gemini-2.5-pro";
+
+    // `Option` because every caller passes it where a request may have no timestamp.
+    #[allow(clippy::unnecessary_wraps)]
+    fn utc(text: &str) -> Option<DateTime<Utc>> {
+        Some(
+            DateTime::parse_from_rfc3339(text)
+                .expect("RFC 3339 timestamp")
+                .with_timezone(&Utc),
+        )
+    }
+
+    fn in_period(mut bucket: ModelContextStats, until: &str) -> ModelContextStats {
+        bucket.rates_until = Some(until.to_string());
+        bucket
+    }
+
+    /// The earlier period of `key` that ends on `until`.
+    fn period(key: &str, until: &str) -> &'static Pricing {
+        entry(key)
+            .earlier_rates
+            .iter()
+            .find(|period| period.until.as_deref() == Some(until))
+            .unwrap_or_else(|| panic!("{key} has no period until {until}"))
+    }
+
+    #[test]
+    fn the_table_lists_each_models_periods_in_strictly_ascending_dates() {
+        let mut periodic = 0;
+        for (key, row) in &price_table().models {
+            let dates: Vec<NaiveDate> = row
+                .earlier_rates
+                .iter()
+                .map(|period| {
+                    let until = period.until.as_deref().expect("every period has an until");
+                    NaiveDate::parse_from_str(until, "%Y-%m-%d").expect("ISO date")
+                })
+                .collect();
+            assert!(dates.windows(2).all(|pair| pair[0] < pair[1]), "{key}");
+            assert!(row.until.is_none(), "{key}: only a period has an until");
+            periodic += usize::from(!dates.is_empty());
+        }
+        assert!(periodic > 0, "the table has models with earlier periods");
+    }
+
+    #[test]
+    fn a_request_on_the_until_day_is_in_the_earlier_period() {
+        for stamp in [
+            "2026-11-30T00:00:00Z",
+            "2026-11-30T12:00:00Z",
+            "2026-11-30T23:59:59.999Z",
+            "2026-01-05T08:00:00Z",
+        ] {
+            assert_eq!(rate_period_until(CARBON, utc(stamp)), Some("2026-11-30"));
+        }
+    }
+
+    #[test]
+    fn the_day_after_until_and_a_request_without_a_timestamp_use_the_own_rates() {
+        assert_eq!(rate_period_until(CARBON, utc("2026-12-01T00:00:00Z")), None);
+        assert_eq!(rate_period_until(CARBON, utc("2031-06-01T00:00:00Z")), None);
+        assert_eq!(rate_period_until(CARBON, None), None);
+    }
+
+    #[test]
+    fn the_period_is_judged_by_the_utc_day_of_the_timestamp() {
+        // 23:30 on the 30th in New York is 04:30 on 1 December UTC.
+        assert_eq!(
+            rate_period_until(CARBON, utc("2026-11-30T23:30:00-05:00")),
+            None
+        );
+        // 01:00 on 1 December in Karachi is 20:00 on the 30th UTC.
+        assert_eq!(
+            rate_period_until(CARBON, utc("2026-12-01T01:00:00+05:00")),
+            Some("2026-11-30")
+        );
+    }
+
+    #[test]
+    fn periods_follow_the_models_the_price_lookup_matches() {
+        // A dated, decorated name is the same model.
+        assert_eq!(
+            rate_period_until(
+                " Models/GEMINI-4-CARBON-20990101[1m] ",
+                utc("2026-11-30T10:00:00Z")
+            ),
+            Some("2026-11-30")
+        );
+        // `gemini-2.5-flash-lite` starts with `gemini-2.5-flash`, which has
+        // periods; the longer key has none and owns the model.
+        assert!(!entry("gemini-2.5-flash").earlier_rates.is_empty());
+        assert!(entry("gemini-2.5-flash-lite").earlier_rates.is_empty());
+        assert_eq!(
+            rate_period_until("gemini-2.5-flash-lite", utc("2026-11-01T00:00:00Z")),
+            None
+        );
+        for name in [SONNET_4_5, "my-local-model", "unknown", ""] {
+            assert_eq!(
+                rate_period_until(name, utc("2026-11-01T00:00:00Z")),
+                None,
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_first_period_that_has_not_ended_applies() {
+        for (stamp, expected) in [
+            ("2026-11-30T23:59:59Z", Some("2026-11-30")),
+            ("2026-12-01T00:00:00Z", Some("2026-12-31")),
+            ("2026-12-31T23:59:59Z", Some("2026-12-31")),
+            ("2027-01-01T00:00:00Z", None),
+        ] {
+            assert_eq!(
+                rate_period_until(GEMINI_2_5_PRO, utc(stamp)),
+                expected,
+                "{stamp}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_period_name_read_back_from_a_bucket_is_one_of_the_tables() {
+        assert_eq!(intern_rates_until("2026-11-30"), Some("2026-11-30"));
+        assert_eq!(intern_rates_until("1999-01-01"), None);
+    }
+
+    #[test]
+    fn a_bucket_is_priced_at_the_period_it_names() {
+        let (earlier, own) = (period(CARBON, "2026-11-30"), entry(CARBON));
+        assert_ne!(earlier.input, own.input, "the fixture must tell them apart");
+        let at = |rates_until: Option<&str>| {
+            let mut stats = ctx(0, [M, 0, 0, 0, 0, 0]);
+            stats.rates_until = rates_until.map(str::to_string);
+            bucket_cost(&bucket(CARBON, vec![stats]))
+        };
+        assert_price(at(Some("2026-11-30")), earlier.input);
+        assert_price(at(None), own.input);
+        // A period the model does not have is the own rates.
+        assert_price(at(Some("1999-01-01")), own.input);
+    }
+
+    #[test]
+    fn buckets_of_two_periods_are_priced_separately_and_summed() {
+        let (earlier, own) = (period(CARBON, "2026-11-30"), entry(CARBON));
+        let mixed = bucket(
+            CARBON,
+            vec![
+                in_period(ctx(0, [M, M, 0, 0, M, 0]), "2026-11-30"),
+                ctx(0, [2 * M, M, 0, 0, 2 * M, 0]),
+            ],
+        );
+        let expected = (earlier.input + earlier.output + earlier.cache_read)
+            + (2.0 * own.input + own.output + 2.0 * own.cache_read);
+        assert_price(bucket_cost(&mixed), expected);
+        // The sum is neither period's rates applied to all the tokens.
+        let all_own = 3.0 * own.input + 2.0 * own.output + 3.0 * own.cache_read;
+        assert!((expected - all_own).abs() > 1e-9);
+    }
+
+    #[test]
+    fn an_earlier_period_replaces_the_context_tiers_of_the_own_rates() {
+        let long = period(GEMINI_2_5_PRO, "2026-11-30").context_tiers[0]
+            .min_context_tokens
+            .expect("threshold");
+        let at = |until: Option<&str>, context: u64| {
+            let mut stats = ctx(context, [M, 0, 0, 0, 0, 0]);
+            stats.rates_until = until.map(str::to_string);
+            bucket_cost(&bucket(GEMINI_2_5_PRO, vec![stats]))
+        };
+        let first = period(GEMINI_2_5_PRO, "2026-11-30");
+        assert_price(at(Some("2026-11-30"), 0), first.input);
+        assert_price(at(Some("2026-11-30"), long), first.context_tiers[0].input);
+        // The routed period has no long-context tier: the context is ignored.
+        let routed = period(GEMINI_2_5_PRO, "2026-12-31");
+        assert!(routed.context_tiers.is_empty());
+        assert_price(at(Some("2026-12-31"), long), routed.input);
+        // The own rates are the post-routing rates.
+        assert_price(at(None, long), entry(GEMINI_2_5_PRO).input);
     }
 
     // ---- order ----------------------------------------------------------------
