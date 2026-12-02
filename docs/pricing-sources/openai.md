@@ -16,7 +16,7 @@ USD per 1M tokens, Standard tier. "cached input" is the cache-read rate. Only th
 
 | model id | input | cached | cache write | output | long (input / cached / write / output) | fast (input / cached / write / output) | deprecation | source |
 |---|---|---|---|---|---|---|---|---|
-| gpt-5.6-sol | 4.00 | 0.40 | 5.00 | 20.00 | 8 / 0.8 / 10 / 30 | 8 / 0.8 / 10 / 40 (long 16 / 1.6 / 20 / 60) | promo ≥ 2026-11-21 | pricing |
+| gpt-5.6-sol | 5.00 | 0.50 | 6.25 | 30.00 | 10 / 1 / 12.5 / 45 | 10 / 1 / 12.5 / 60 (long 20 / 2 / 25 / 90) | list price from 2026-12-01; promo (4 / 0.4 / 5 / 20) kept in `earlierRates` | pricing |
 | gpt-5.6-terra | 2.00 | 0.20 | 2.50 | 12.00 | 4 / 0.4 / 5 / 18 | 4 / 0.4 / 5 / 24 (long 8 / 0.8 / 10 / 36) | - | pricing |
 | gpt-5.6-luna | 0.20 | 0.02 | 0.25 | 1.20 | 0.4 / 0.04 / 0.5 / 1.8 | 0.4 / 0.04 / 0.5 / 2.4 (long 0.8 / 0.08 / 1 / 3.6) | - | pricing |
 | gpt-5.6-cyber | 12.50 | 1.25 | 15.625 | 75.00 | - | - | - | pricing (Cyber) |
@@ -101,3 +101,12 @@ Every OpenAI entry re-checked against https://developers.openai.com/api/docs/pri
 - **Retirements recorded** (deprecations page): `gpt-5`, `gpt-5-mini`, `gpt-5-nano`, `o3`, `gpt-5-pro`, `o3-pro` on Dec 11, 2026 (→ gpt-6.1-sol, gpt-6.1-terra, gpt-6-luna, gpt-6.1-sol, gpt-6.1-sol, gpt-6.1-sol); GPT-4o, GPT-4o mini, GPT-4.1, GPT-4.1 mini on Jan 14, 2027 (→ gpt-6-luna); `gpt-5.5-cyber-preview` on Feb 1, 2027; `gpt-5.3-codex`, `gpt-5.4-nano`, `gpt-5.1` on Apr 1, 2027 (→ gpt-6-sol, gpt-6-luna, gpt-6-sol). `gpt-5.3-codex-fast` follows `gpt-5.3-codex`.
 - **Added** from the Standard / Fast tables: `gpt-6.2-astra` (8 / 40 / 0.40 / 10; long 16 / 60 / 0.80 / 20; fast 16 / 80 / 0.80 / 20, long 32 / 120 / 1.60 / 40), `gpt-6.2-sol` (2 / 10 / 0.10 / 2.50; long 4 / 15 / 0.20 / 5; fast 4 / 20 / 0.20 / 5, long 8 / 30 / 0.40 / 10), `gpt-6.1-terra` (1 / 5 / 0.05 / 1.25; long 2 / 7.50 / 0.10 / 2.50; fast 2 / 10 / 0.10 / 2.50, long 4 / 15 / 0.20 / 5); Cyber `gpt-6-cyber` (20 / 100 / 2 / 25; long 40 / 150 / 4); and the pro models now listed as their own rows — `gpt-5.5-pro` and `gpt-5.4-pro` (30 / 180, long 60 / 270), `gpt-5.2-pro` (21 / 168), `gpt-5-pro` (15 / 120), `o3-pro` (20 / 80), none with a cached-input rate. Without these keys the pro ids matched `gpt-5.5`, `gpt-5.4`, `gpt-5.2`, `gpt-5` and `o3` by prefix. Long-context ids were added to `stats.rs::context_tier_min_tokens`.
 - Not on the page and kept at their last published rates: retired codex / chat-latest snapshots, `gpt-4.1-nano`, `o4-mini`, `o3-mini`, `o1`, `gpt-4`, `gpt-4-turbo`, `gpt-3.5-turbo`, `codex-mini`.
+
+## 2026-12-02 gpt-5.6-sol after the promotion (pricing watch #647)
+
+The Standard and Fast tables of https://developers.openai.com/api/docs/pricing now list the list price for `gpt-5.6-sol`; the promotion ran through 2026-11-30 ("GPT-5.6 Sol's promotional pricing is available until November 30, 2026"). LiteLLM and OpenRouter agree.
+
+- **Standard:** 5 / 0.50 / cache write 6.25 / output 30; long (≥ 272k) 10 / 1 / 12.5 / 45.
+- **Fast:** 10 / 1 / 12.5 / 60; long 20 / 2 / 25 / 90.
+- The promotional rates (4 / 0.4 / 5 / 20, long 8 / 0.8 / 10 / 30, fast 8 / 0.8 / 10 / 40, long 16 / 1.6 / 20 / 60) are kept as `earlierRates` with `until: 2026-11-30`, so usage up to and including that day is still priced at them. `gpt-daybreak-blue-latest` mirrors the entry.
+- `verifiedAt` is unchanged: this was a targeted check, not a full audit.

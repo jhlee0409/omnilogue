@@ -728,37 +728,72 @@
       "provider": "openai",
       "source": "https://developers.openai.com/api/docs/pricing",
       "verifiedAt": "2026-11-22",
-      "note": "Promotional pricing, published as valid until 2026-11-30. The rate after the promotion is unpublished as of 2026-11-30; the rates below are unchanged until OpenAI publishes it, then record the change as earlierRates (docs/pricing-sources/README.md).",
-      "input": 4,
-      "output": 20,
-      "cacheRead": 0.4,
-      "cacheWrite": 5,
+      "note": "Promotional pricing through 2026-11-30 (input $4.00, output $20.00, cache read $0.40, kept in earlierRates); list price from 2026-12-01, published on the pricing page on 2026-12-02.",
+      "input": 5,
+      "output": 30,
+      "cacheRead": 0.5,
+      "cacheWrite": 6.25,
       "contextTiers": [
         {
-          "input": 8,
-          "output": 30,
-          "cacheRead": 0.8,
-          "cacheWrite": 10,
+          "input": 10,
+          "output": 45,
+          "cacheRead": 1,
+          "cacheWrite": 12.5,
           "minContextTokens": 272000
         }
       ],
       "serviceTiers": {
         "fast": {
-          "input": 8,
-          "output": 40,
-          "cacheRead": 0.8,
-          "cacheWrite": 10,
+          "input": 10,
+          "output": 60,
+          "cacheRead": 1,
+          "cacheWrite": 12.5,
           "contextTiers": [
             {
-              "input": 16,
-              "output": 60,
-              "cacheRead": 1.6,
-              "cacheWrite": 20,
+              "input": 20,
+              "output": 90,
+              "cacheRead": 2,
+              "cacheWrite": 25,
               "minContextTokens": 272000
             }
           ]
         }
-      }
+      },
+      "earlierRates": [
+        {
+          "until": "2026-11-30",
+          "input": 4,
+          "output": 20,
+          "cacheRead": 0.4,
+          "cacheWrite": 5,
+          "contextTiers": [
+            {
+              "input": 8,
+              "output": 30,
+              "cacheRead": 0.8,
+              "cacheWrite": 10,
+              "minContextTokens": 272000
+            }
+          ],
+          "serviceTiers": {
+            "fast": {
+              "input": 8,
+              "output": 40,
+              "cacheRead": 0.8,
+              "cacheWrite": 10,
+              "contextTiers": [
+                {
+                  "input": 16,
+                  "output": 60,
+                  "cacheRead": 1.6,
+                  "cacheWrite": 20,
+                  "minContextTokens": 272000
+                }
+              ]
+            }
+          }
+        }
+      ]
     },
     "gpt-5.6-terra": {
       "provider": "openai",
@@ -863,36 +898,71 @@
       "source": "https://developers.openai.com/api/docs/pricing",
       "verifiedAt": "2026-11-22",
       "note": "Deprecated alias (no shutdown date published) pointing at gpt-5.6-sol.",
-      "input": 4,
-      "output": 20,
-      "cacheRead": 0.4,
-      "cacheWrite": 5,
+      "input": 5,
+      "output": 30,
+      "cacheRead": 0.5,
+      "cacheWrite": 6.25,
       "contextTiers": [
         {
-          "input": 8,
-          "output": 30,
-          "cacheRead": 0.8,
-          "cacheWrite": 10,
+          "input": 10,
+          "output": 45,
+          "cacheRead": 1,
+          "cacheWrite": 12.5,
           "minContextTokens": 272000
         }
       ],
       "serviceTiers": {
         "fast": {
-          "input": 8,
-          "output": 40,
-          "cacheRead": 0.8,
-          "cacheWrite": 10,
+          "input": 10,
+          "output": 60,
+          "cacheRead": 1,
+          "cacheWrite": 12.5,
           "contextTiers": [
             {
-              "input": 16,
-              "output": 60,
-              "cacheRead": 1.6,
-              "cacheWrite": 20,
+              "input": 20,
+              "output": 90,
+              "cacheRead": 2,
+              "cacheWrite": 25,
               "minContextTokens": 272000
             }
           ]
         }
-      }
+      },
+      "earlierRates": [
+        {
+          "until": "2026-11-30",
+          "input": 4,
+          "output": 20,
+          "cacheRead": 0.4,
+          "cacheWrite": 5,
+          "contextTiers": [
+            {
+              "input": 8,
+              "output": 30,
+              "cacheRead": 0.8,
+              "cacheWrite": 10,
+              "minContextTokens": 272000
+            }
+          ],
+          "serviceTiers": {
+            "fast": {
+              "input": 8,
+              "output": 40,
+              "cacheRead": 0.8,
+              "cacheWrite": 10,
+              "contextTiers": [
+                {
+                  "input": 16,
+                  "output": 60,
+                  "cacheRead": 1.6,
+                  "cacheWrite": 20,
+                  "minContextTokens": 272000
+                }
+              ]
+            }
+          }
+        }
+      ]
     },
     "gpt-daybreak-red-latest": {
       "provider": "openai",

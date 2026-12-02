@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **GPT-5.6 Sol cost estimates use the list price after its promotion** (desktop and WebUI). OpenAI's promotional rate ended on 2026-11-30; from 2026-12-01 the model is $5 / $30 per 1M input / output tokens ($0.50 cache read, $6.25 cache write; $10 / $45 for prompts over 272k tokens; Fast mode $10 / $60). Usage up to and including 2026-11-30 stays priced at the promotional $4 / $20. The deprecated `gpt-daybreak-blue-latest` alias follows. (#647)
+
 ## [2.2.4] - 2026-12-01
 
 ### Fixed
