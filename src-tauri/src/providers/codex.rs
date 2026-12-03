@@ -14,6 +14,7 @@ use serde_json::Value;
 use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::fs::{self, File};
+use std::io::{BufRead, BufReader};
 use std::path::Path;
 use std::path::PathBuf;
 use walkdir::WalkDir;
@@ -89,6 +90,14 @@ pub(crate) fn is_rollout_jsonl(path: &Path) -> bool {
         })
 }
 
+// Lowercase only, as in `is_rollout_jsonl`.
+#[allow(clippy::case_sensitive_file_extension_comparisons)]
+fn is_compressed_rollout(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| name.ends_with(".jsonl.zst"))
+}
+
 /// Discovery filter for session walkers: accepts every rollout
 /// [`is_rollout_jsonl`] does, but skips a compressed `.jsonl.zst` whose plain
 /// `.jsonl` twin exists — Codex materializes the plain file for appends, so
@@ -98,11 +107,7 @@ pub(crate) fn is_discoverable_rollout(path: &Path) -> bool {
     if !is_rollout_jsonl(path) {
         return false;
     }
-    let is_compressed = path
-        .file_name()
-        .and_then(|name| name.to_str())
-        .is_some_and(|name| name.ends_with(".jsonl.zst"));
-    if is_compressed {
+    if is_compressed_rollout(path) {
         // "rollout-….jsonl.zst" → "rollout-….jsonl"
         let plain = path.with_extension("");
         if plain.exists() {
@@ -129,15 +134,25 @@ impl std::ops::Deref for RolloutBytes {
     }
 }
 
+/// Every whole-file rollout load, for tests that bound how often it happens.
+#[cfg(test)]
+pub(crate) static FULL_READS: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
+
+/// Every streaming open of a compressed rollout, for the same purpose.
+#[cfg(test)]
+pub(crate) static STREAMED_READS: std::sync::Mutex<Vec<PathBuf>> =
+    std::sync::Mutex::new(Vec::new());
+
 #[allow(unsafe_code)] // Required for mmap performance optimization
 fn read_rollout_bytes(path: &Path) -> Result<RolloutBytes, String> {
+    #[cfg(test)]
+    FULL_READS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .push(path.to_path_buf());
     let file = File::open(path).map_err(|e| e.to_string())?;
-    let is_compressed = path
-        .file_name()
-        .and_then(|name| name.to_str())
-        .is_some_and(|name| name.ends_with(".jsonl.zst"));
-    if is_compressed {
-        return zstd::decode_all(std::io::BufReader::new(file))
+    if is_compressed_rollout(path) {
+        return zstd::decode_all(BufReader::new(file))
             .map(RolloutBytes::Owned)
             .map_err(|e| format!("Failed to decompress rollout: {e}"));
     }
@@ -336,8 +351,82 @@ pub(crate) fn load_sessions_reporting(
         .strip_prefix("codex://")
         .unwrap_or(project_path);
 
-    let rollout_paths: Vec<PathBuf> = session_dirs
+    let mut sessions: Vec<ClaudeSession> = discover_rollouts(&session_dirs, report)
+        .par_iter()
+        .filter_map(|rollout_path| {
+            if !cwd_lookup_allows(rollout_path, target_cwd) {
+                return None;
+            }
+
+            let info = report.read(rollout_path, extract_session_info(rollout_path))?;
+            if info.cwd.as_deref().unwrap_or("unknown") != target_cwd {
+                return None;
+            }
+
+            Some(to_claude_session(info, target_cwd, &title_index))
+        })
+        .collect();
+
+    sort_newest_first(&mut sessions);
+    Ok(sessions)
+}
+
+/// Every project's sessions from a single pass over the rollouts, keyed by
+/// cwd; each list holds what [`load_sessions`] returns for that project. For
+/// callers that need all projects: calling [`load_sessions`] for each one
+/// rescans every rollout once per project.
+pub(crate) fn load_sessions_by_cwd() -> Result<HashMap<String, Vec<ClaudeSession>>, String> {
+    let session_dirs = get_existing_session_dirs()?;
+    let title_index = get_base_path()
+        .map(|base_path| load_native_title_index(&base_path))
+        .unwrap_or_default();
+
+    let sessions: Vec<(String, ClaudeSession)> =
+        discover_rollouts(&session_dirs, &ScanReport::default())
+            .par_iter()
+            .filter_map(|rollout_path| {
+                let info = extract_session_info(rollout_path).ok()?;
+                let cwd = info.cwd.clone().unwrap_or_else(|| "unknown".to_string());
+                if !cwd_lookup_allows(rollout_path, &cwd) {
+                    return None;
+                }
+                let session = to_claude_session(info, &cwd, &title_index);
+                Some((cwd, session))
+            })
+            .collect();
+
+    let mut by_cwd: HashMap<String, Vec<ClaudeSession>> = HashMap::new();
+    for (cwd, session) in sessions {
+        by_cwd.entry(cwd).or_default().push(session);
+    }
+    for sessions in by_cwd.values_mut() {
+        sort_newest_first(sessions);
+    }
+    Ok(by_cwd)
+}
+
+/// Whether the cwd lookup lets `rollout_path` be listed under `cwd`. The
+/// lookup takes the first `session_meta` that carries a cwd, while the full
+/// parse reads only the first `session_meta`. Both session loaders ask this, so
+/// they agree on which project a rollout belongs to. A failed lookup does not
+/// exclude: the full parse reports the damage.
+///
+/// Real records: in 2,462 rollouts (`cli_version` 0.98.0 to 0.171.0-alpha.13.2)
+/// every first `session_meta` carried a cwd, 426 files had more than one
+/// `session_meta`, and none had no `session_meta`. So the two never disagreed
+/// there.
+fn cwd_lookup_allows(rollout_path: &Path, cwd: &str) -> bool {
+    !matches!(extract_session_cwd(rollout_path), Ok(Some(found)) if found != cwd)
+}
+
+fn discover_rollouts(session_dirs: &[PathBuf], report: &ScanReport) -> Vec<PathBuf> {
+    session_dirs
         .iter()
+        .filter(|path| {
+            report
+                .symlink_metadata(path)
+                .is_some_and(|metadata| metadata.file_type().is_dir())
+        })
         .flat_map(|session_dir| {
             report
                 .walk(WalkDir::new(session_dir).min_depth(1))
@@ -345,48 +434,39 @@ pub(crate) fn load_sessions_reporting(
                 .filter(|e| is_discoverable_rollout(e.path()))
                 .map(walkdir::DirEntry::into_path)
         })
-        .collect();
+        .collect()
+}
 
-    let mut sessions: Vec<ClaudeSession> = rollout_paths
-        .par_iter()
-        .filter_map(|rollout_path| {
-            match extract_session_cwd(rollout_path) {
-                Ok(Some(session_cwd)) if session_cwd != target_cwd => return None,
-                Ok(_) | Err(_) => {}
-            }
+fn to_claude_session(
+    info: SessionInfo,
+    cwd: &str,
+    title_index: &HashMap<String, String>,
+) -> ClaudeSession {
+    let native_title = title_index.get(&info.session_id);
+    ClaudeSession {
+        session_id: info.file_path.clone(),
+        actual_session_id: info.session_id,
+        file_path: info.file_path,
+        project_name: Path::new(cwd)
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_default(),
+        message_count: info.message_count,
+        first_message_time: info.first_message_time,
+        last_message_time: info.last_message_time,
+        last_modified: info.last_modified,
+        has_tool_use: info.has_tool_use,
+        has_errors: false,
+        summary: native_title.cloned().or(info.summary),
+        is_renamed: native_title.is_some(),
+        provider: Some("codex".to_string()),
+        storage_type: None,
+        entrypoint: None,
+    }
+}
 
-            let info = report.read(rollout_path, extract_session_info(rollout_path))?;
-            let native_title = title_index.get(&info.session_id);
-            let session_cwd = info.cwd.as_deref().unwrap_or("unknown");
-            if session_cwd != target_cwd {
-                return None;
-            }
-
-            Some(ClaudeSession {
-                session_id: info.file_path.clone(),
-                actual_session_id: info.session_id,
-                file_path: info.file_path,
-                project_name: Path::new(target_cwd)
-                    .file_name()
-                    .map(|n| n.to_string_lossy().to_string())
-                    .unwrap_or_default(),
-                message_count: info.message_count,
-                first_message_time: info.first_message_time,
-                last_message_time: info.last_message_time,
-                last_modified: info.last_modified,
-                has_tool_use: info.has_tool_use,
-                has_errors: false,
-                summary: native_title.cloned().or(info.summary),
-                is_renamed: native_title.is_some(),
-                provider: Some("codex".to_string()),
-                storage_type: None,
-                entrypoint: None,
-            })
-        })
-        .collect();
-
+fn sort_newest_first(sessions: &mut [ClaudeSession]) {
     sessions.sort_by(|a, b| b.last_modified.cmp(&a.last_modified));
-    Ok(sessions)
 }
 
 mod evidence;
@@ -1094,13 +1174,10 @@ fn estimate_rollout_message_count(path: &Path) -> usize {
         .unwrap_or(0)
 }
 
-#[allow(unsafe_code)] // Required for mmap performance optimization
 pub(crate) fn extract_session_cwd(rollout_path: &Path) -> Result<Option<String>, String> {
-    let mmap = read_rollout_bytes(rollout_path)?;
-
     let mut cwd = None;
     let mut turn_context_cwd = None;
-    for_each_jsonl_line(&mmap, |line| {
+    visit_rollout_lines(rollout_path, |line| {
         if let Some(found) = parse_session_meta_cwd(line) {
             cwd = Some(found);
             return false;
@@ -1112,9 +1189,39 @@ pub(crate) fn extract_session_cwd(rollout_path: &Path) -> Result<Option<String>,
             turn_context_cwd = Some(found);
         }
         true
-    });
+    })?;
 
     Ok(cwd.or(turn_context_cwd))
+}
+
+/// Feed a rollout's lines to `visit` until it returns `false`. A compressed
+/// rollout is decompressed only about as far as the lines asked for.
+fn visit_rollout_lines(path: &Path, mut visit: impl FnMut(&[u8]) -> bool) -> Result<(), String> {
+    if !is_compressed_rollout(path) {
+        for_each_jsonl_line(&read_rollout_bytes(path)?, visit);
+        return Ok(());
+    }
+
+    #[cfg(test)]
+    STREAMED_READS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .push(path.to_path_buf());
+
+    let failed = |e: std::io::Error| format!("Failed to decompress rollout: {e}");
+    let file = File::open(path).map_err(|e| e.to_string())?;
+    let mut reader = BufReader::new(zstd::stream::read::Decoder::new(file).map_err(failed)?);
+    let mut line = Vec::new();
+    loop {
+        line.clear();
+        if reader.read_until(b'\n', &mut line).map_err(failed)? == 0 {
+            return Ok(());
+        }
+        let content = line.strip_suffix(b"\n").unwrap_or(&line);
+        if !visit(content.strip_suffix(b"\r").unwrap_or(content)) {
+            return Ok(());
+        }
+    }
 }
 
 pub(crate) fn extract_project_scan_info(rollout_path: &Path) -> Result<ProjectScanInfo, String> {
@@ -4219,6 +4326,49 @@ mod tests {
         assert!(is_discoverable_rollout(&plain_path));
     }
 
+    fn write_compressed_rollout(dir: &Path, bytes: &[u8]) -> PathBuf {
+        let path =
+            dir.join("rollout-2026-07-09T10-00-00-019cf000-ffff-7000-8000-f986e7b4c56a.jsonl.zst");
+        fs::write(&path, bytes).expect("write zst fixture");
+        path
+    }
+
+    #[test]
+    /// The cwd lookup stops decompressing at `session_meta`: it must not
+    /// depend on anything after it, such as a damaged tail.
+    fn extract_session_cwd_stops_decompressing_at_session_meta() {
+        let tmp = TempDir::new().expect("temp dir should be created");
+        let meta = session_meta_line_with("2026-07-09T10:00:00Z", "sess-zst", "/tmp/proj-z");
+        let mut bytes = zstd::encode_all(format!("{meta}\n").as_bytes(), 3).expect("zstd encode");
+        bytes.extend_from_slice(b"not a zstd frame");
+        let path = write_compressed_rollout(tmp.path(), &bytes);
+
+        assert_eq!(
+            extract_session_cwd(&path).unwrap().as_deref(),
+            Some("/tmp/proj-z")
+        );
+    }
+
+    #[test]
+    /// Without `session_meta`, a compressed rollout is still read to the end
+    /// and the last `turn_context` wins, CRLF and a missing final newline
+    /// included.
+    fn extract_session_cwd_falls_back_for_compressed_rollout_without_meta() {
+        let tmp = TempDir::new().expect("temp dir should be created");
+        let body = format!(
+            "{}\r\n{}",
+            turn_context_line("2026-07-09T10:00:00Z", "/tmp/proj-a"),
+            turn_context_line("2026-07-09T10:00:02Z", "/tmp/proj-b"),
+        );
+        let bytes = zstd::encode_all(body.as_bytes(), 3).expect("zstd encode");
+        let path = write_compressed_rollout(tmp.path(), &bytes);
+
+        assert_eq!(
+            extract_session_cwd(&path).unwrap().as_deref(),
+            Some("/tmp/proj-b")
+        );
+    }
+
     #[test]
     /// Filename-derived session ids also work for compressed rollouts, whose
     /// `file_stem` still carries a ".jsonl" tail.
@@ -4233,5 +4383,113 @@ mod tests {
             session_id_from_rollout_filename(Path::new("rollout-short.jsonl")),
             None
         );
+    }
+
+    #[test]
+    #[serial]
+    /// The single-pass grouping lists exactly what the per-project loader
+    /// does: plain and compressed, active and archived, with and without
+    /// `session_meta`, and with no cwd at all.
+    fn load_sessions_by_cwd_matches_per_project_loading() {
+        let tmp = TempDir::new().expect("temp dir should be created");
+        let active = tmp.path().join("sessions/2026/07/09");
+        let archived = tmp.path().join("archived_sessions");
+        fs::create_dir_all(&active).unwrap();
+        fs::create_dir_all(&archived).unwrap();
+        let name = |index: u8| {
+            format!("rollout-2026-07-09T10-00-00-019cf000-000{index}-7000-8000-f986e7b4c56a.jsonl")
+        };
+        let at = "2026-07-09T10:00:00Z";
+        // Newer than the first /tmp/a rollout and discovered after it, so
+        // the expected order differs from the discovery order.
+        let later = "2026-07-09T12:00:00Z";
+        let hello = user_message_line(at, "hello");
+
+        write_rollout_lines(
+            &active,
+            &name(1),
+            &[session_meta_line_with(at, "one", "/tmp/a"), hello.clone()],
+        );
+        write_rollout_lines(
+            &archived,
+            &name(2),
+            &[
+                turn_context_line(later, "/tmp/a"),
+                user_message_line(later, "hello"),
+            ],
+        );
+        write_rollout_lines(&archived, &name(3), std::slice::from_ref(&hello));
+        let compressed = format!(
+            "{}\n{hello}\n",
+            session_meta_line_with(at, "four", "/tmp/b")
+        );
+        fs::write(
+            archived.join(format!("{}.zst", name(4))),
+            zstd::encode_all(compressed.as_bytes(), 3).unwrap(),
+        )
+        .unwrap();
+        let _guard = EnvVarGuard::set("CODEX_HOME", tmp.path());
+
+        let by_cwd = load_sessions_by_cwd().expect("grouped load");
+
+        let mut cwds: Vec<&str> = by_cwd.keys().map(String::as_str).collect();
+        cwds.sort_unstable();
+        assert_eq!(cwds, ["/tmp/a", "/tmp/b", "unknown"]);
+        for (cwd, grouped) in &by_cwd {
+            let single = load_sessions(&format!("codex://{cwd}"), false).expect("load");
+            assert_eq!(as_json(grouped), as_json(&single), "{cwd}");
+        }
+        assert_eq!(by_cwd["/tmp/a"].len(), 2);
+    }
+
+    fn as_json(sessions: &[ClaudeSession]) -> Vec<Value> {
+        sessions
+            .iter()
+            .map(|session| serde_json::to_value(session).unwrap())
+            .collect()
+    }
+
+    #[test]
+    #[serial]
+    /// The per-project loader first asks the cwd lookup (the first
+    /// `session_meta` that carries a cwd), then the full parse (the first
+    /// `session_meta`, else the last `turn_context`). It lists a rollout only
+    /// when both agree, and the grouped loader must do the same.
+    fn load_sessions_by_cwd_drops_a_rollout_with_conflicting_cwds() {
+        let tmp = TempDir::new().expect("temp dir should be created");
+        let active = tmp.path().join("sessions/2026/07/09");
+        fs::create_dir_all(&active).unwrap();
+        let at = "2026-07-09T10:00:00Z";
+        let hello = user_message_line(at, "hello");
+        let meta_without_cwd = json!({
+            "timestamp": at,
+            "type": "session_meta",
+            "payload": { "id": "conflict" }
+        });
+        write_rollout_lines(
+            &active,
+            "rollout-2026-07-09T10-00-00-019cf000-0001-7000-8000-f986e7b4c56a.jsonl",
+            &[
+                meta_without_cwd,
+                session_meta_line_with(at, "replayed", "/tmp/a"),
+                turn_context_line(at, "/tmp/b"),
+                hello.clone(),
+            ],
+        );
+        write_rollout_lines(
+            &active,
+            "rollout-2026-07-09T10-00-00-019cf000-0002-7000-8000-f986e7b4c56a.jsonl",
+            &[session_meta_line_with(at, "plain", "/tmp/b"), hello],
+        );
+        let _guard = EnvVarGuard::set("CODEX_HOME", tmp.path());
+
+        for cwd in ["/tmp/a", "/tmp/b"] {
+            let grouped = load_sessions_by_cwd()
+                .expect("grouped load")
+                .remove(cwd)
+                .unwrap_or_default();
+            let single = load_sessions(&format!("codex://{cwd}"), false).expect("load");
+            assert_eq!(as_json(&grouped), as_json(&single), "{cwd}");
+        }
     }
 }
