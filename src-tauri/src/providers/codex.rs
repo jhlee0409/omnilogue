@@ -422,6 +422,11 @@ fn cwd_lookup_allows(rollout_path: &Path, cwd: &str) -> bool {
 fn discover_rollouts(session_dirs: &[PathBuf], report: &ScanReport) -> Vec<PathBuf> {
     session_dirs
         .iter()
+        .filter(|path| {
+            report
+                .symlink_metadata(path)
+                .is_some_and(|metadata| metadata.file_type().is_dir())
+        })
         .flat_map(|session_dir| {
             report
                 .walk(WalkDir::new(session_dir).min_depth(1))
