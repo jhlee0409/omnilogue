@@ -1258,8 +1258,14 @@ mod tests {
         // The platform backend (FSEvents on macOS) can go live a moment
         // after registration returns and drops events from before that, so
         // the session keeps growing until the watcher reports it.
+        //
+        // The deadline is long because delivery latency belongs to the OS,
+        // not to us: while other processes churn files (a parallel cargo
+        // build), FSEvents delivered this event 6-32 s late in local runs
+        // (#911), while CPU load alone kept it near 1 s. A passing run returns
+        // on the first event, so the bound only costs time when it fails.
         let session = roots[0].join("session.jsonl");
-        let deadline = std::time::Instant::now() + Duration::from_secs(10);
+        let deadline = std::time::Instant::now() + Duration::from_secs(60);
         let seen = loop {
             let mut file = std::fs::OpenOptions::new()
                 .create(true)
