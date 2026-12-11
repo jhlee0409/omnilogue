@@ -17,6 +17,9 @@ permissions:
   contents: read
   pull-requests: read
   issues: write
+  # claude-code-action fetches its GitHub token over OIDC. Without this every
+  # run stops with "Could not fetch an OIDC token" (claude-mentions.yml has it).
+  id-token: write
 
 jobs:
   digest:
@@ -30,6 +33,7 @@ jobs:
           claude_args: |
             --model claude-sonnet-4-6
             --max-turns 20
+            --allowedTools "Bash(gh pr list:*),Bash(gh pr view:*),Bash(gh pr checks:*),Bash(gh issue list:*),Bash(gh issue view:*),Bash(gh issue create:*),Bash(gh issue edit:*)"
           prompt: |
             You are maintaining claude-code-history-viewer. Produce a daily open-PR
             health digest for the solo maintainer.
