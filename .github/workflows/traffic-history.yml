@@ -1,7 +1,8 @@
 name: Traffic History
 
 # GitHub keeps repo traffic (views, clones, referrers, popular paths) for only
-# 14 days. This snapshots it daily, plus the star count, onto the orphan
+# 14 days, and release download counts only as running totals. This snapshots
+# both daily, plus the star count, onto the orphan
 # `traffic-data` branch so star trends can be compared against traffic over
 # months (e.g. "fewer visitors" vs. "same visitors, fewer stars").
 #

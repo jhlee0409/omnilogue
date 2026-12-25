@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Append GitHub traffic + star count to a local data directory so the history
- * outlives GitHub's 14-day traffic window.
+ * Append GitHub traffic, star count and release downloads to a local data
+ * directory so the history outlives what GitHub keeps.
  *
  * Output (inside <dir>):
  *   views.csv, clones.csv   date,count,uniques — one row per day; a re-fetched
@@ -10,6 +10,12 @@
  *   stars.csv               date,stars — one snapshot per run date.
  *   referrers/<date>.json   rolling 14-day aggregates as GitHub returns them;
  *   paths/<date>.json       snapshots overlap, so do not sum across files.
+ *   downloads.csv           cumulative release downloads per kind, one row per run
+ *                           date (kinds: release-downloads.mjs). Subtract two rows
+ *                           for a period, and divide by the recorded_at gap: the
+ *                           scheduled run can start hours late.
+ *   downloads/<date>.csv    the same counts per asset. If a total drops, an asset
+ *                           was deleted or re-uploaded; compare by asset_id.
  *
  * Usage:
  *   GH_TOKEN=... node scripts/record-traffic.mjs <dir> [owner/repo]
@@ -19,6 +25,7 @@
  */
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { DOWNLOAD_KINDS, assetRows, totalsByKind } from "./release-downloads.mjs";
 
 const [dir, repo = process.env.GITHUB_REPOSITORY] = process.argv.slice(2);
 const token = process.env.GH_TOKEN;
@@ -37,6 +44,15 @@ async function gh(endpoint) {
   });
   if (!res.ok) throw new Error(`GET ${endpoint}: ${res.status} ${await res.text()}`);
   return res.json();
+}
+
+async function ghPages(endpoint) {
+  const items = [];
+  for (let page = 1; ; page++) {
+    const batch = await gh(`${endpoint}?per_page=100&page=${page}`);
+    items.push(...batch);
+    if (batch.length < 100) return items;
+  }
 }
 
 async function readCsv(file) {
@@ -62,13 +78,15 @@ async function writeJson(sub, date, data) {
   await writeFile(path.join(dir, sub, `${date}.json`), JSON.stringify(data, null, 2) + "\n");
 }
 
-const today = new Date().toISOString().slice(0, 10);
-const [views, clones, referrers, paths, meta] = await Promise.all([
+const recordedAt = new Date().toISOString();
+const today = recordedAt.slice(0, 10);
+const [views, clones, referrers, paths, meta, releases] = await Promise.all([
   gh("/traffic/views"),
   gh("/traffic/clones"),
   gh("/traffic/popular/referrers"),
   gh("/traffic/popular/paths"),
   gh(""),
+  ghPages("/releases"),
 ]);
 
 await mkdir(dir, { recursive: true });
@@ -79,7 +97,19 @@ await upsertCsv("stars.csv", "date,stars", [`${today},${meta.stargazers_count}`]
 await writeJson("referrers", today, referrers);
 await writeJson("paths", today, paths);
 
+const assets = assetRows(releases);
+const totals = totalsByKind(assets);
+await upsertCsv("downloads.csv", `date,recorded_at,${DOWNLOAD_KINDS.join(",")}`, [
+  [today, recordedAt, ...DOWNLOAD_KINDS.map((kind) => totals[kind])].join(","),
+]);
+await mkdir(path.join(dir, "downloads"), { recursive: true });
+await writeFile(
+  path.join(dir, "downloads", `${today}.csv`),
+  ["tag,asset_id,asset,downloads", ...assets.map((a) => `${a.tag},${a.id},${a.name},${a.downloads}`)].join("\n") + "\n",
+);
+
 console.log(
   `${today}: ${views.views.length} view days, ${clones.clones.length} clone days, ` +
-    `${meta.stargazers_count} stars, ${referrers.length} referrers`,
+    `${meta.stargazers_count} stars, ${referrers.length} referrers, ` +
+    `${totals.update_checks} update checks, ${totals.installers} installer downloads`,
 );
