@@ -148,3 +148,9 @@ Every Anthropic entry re-checked against https://platform.claude.com/docs/en/abo
 
 - **`claude-opus-4-5` retires 2027-01-22.** https://platform.claude.com/docs/en/about-claude/model-deprecations, "2026-11-23: Claude Opus 4.5 model": `| January 22, 2027 | claude-opus-4-5-20251101 | claude-opus-5-5 |`, "This retirement includes `claude-opus-4-5`, the same model's ID without a date." Recorded `deprecatedAt: 2027-01-22`, `replacedBy: claude-opus-5-5`. Rates unchanged.
 - `claude-haiku-4-5-20251001` still shows only "Not sooner than October 15, 2026", which is not recorded.
+
+## 2026-12-15 full audit (pricing watch #647)
+
+- Compared all 27 entries with [Anthropic pricing](https://platform.claude.com/docs/en/about-claude/pricing) and [model retirements](https://platform.claude.com/docs/en/about-claude/model-deprecations). The published base, cache and Fast prices match. Haiku 5.5 still switches above 100,000 input tokens.
+- The migration guide now recommends `claude-sonnet-5-5` for Sonnet 4, 3.7 and 3.5. The retirement dates are unchanged. Opus 4.5 retires on 2027-01-22. Mythos Preview has no confirmed shutdown date.
+- The Fast table lists Fable and Mythos 5.2, Opus 5.5 and Opus 5. Kept the last verified Opus 4.8 Fast price and its prior verification date for historical usage. Models absent from the price table also keep their last verified prices and dates.

@@ -104,3 +104,8 @@
 
 - **`minimax-m4` (not added yet).** https://platform.minimax.io/docs/guides/pricing-paygo, LLM: `MiniMax-M4 $0.80 $3.10 $0.05` (input / output / cache read), no cache-write column, no context tier, no Priority row, no discount note. OpenRouter agrees on $0.8 / $3.1. As with M3.1-Flash, adding it waits for the next full audit (`verifiedAt` cannot be later than `auditedAt`). Until then its usage shows as unpriced.
 - **`minimax-m3.1-flash` and `minimax-m3` unchanged**: $0.15 / $0.60 / $0.015; M3 (now under "Legacy Models") ≤ 512k $0.30 / $1.20 / $0.06, > 512k $0.60 / $2.40 / $0.12, "Permanent 50% off", Priority 1.5x.
+
+## 2026-12-15 full audit (pricing watch #647)
+
+- Checked all nine existing entries against the [price table](https://platform.minimax.io/docs/pricing/overview) and the [retired model list](https://platform.minimax.io/docs/faq/models). The M3.1 Flash and M3 prices, including M3 Priority and long context, are unchanged. Retired M2 variants retain their last verified prices and dates.
+- Added M4 at $0.80 input, $3.10 output and $0.05 cached input per million tokens. M4 Highspeed costs $1.60, $6.20 and $0.10 respectively. It needs a separate key because its name starts with the base model id. Neither row lists a cache-write rate or a long-context tier.

@@ -117,3 +117,20 @@ Targeted check against https://developers.openai.com/api/docs/pricing, not a ful
 
 - **`gpt-5.6-sol`: unchanged.** Standard: `| gpt-5.6-sol | $5.00 | $30.00 | $0.50 | $6.25 | $12.50 | $10.00 | $45.00 | $1.00 | $12.50 | $25.00 |` (short input / output / cached / 30m write / 12h write, then the same for > 272K). Fast: 10 / 60 / 1 / 12.50, long 20 / 90 / 2 / 25. No promotion or later change is announced for it.
 - **OpenRouter's $5.50 / $33 / $0.55 / $6.875 is not an official rate.** It is exactly 10% above Standard, and no row on the page has those numbers. The page says "Regional processing (data residency) endpoints are charged a 10% uplift for models released on or after March 5, 2026. FedRAMP endpoints are also charged a 10% uplift.", which matches the figure; the page does not say which endpoint OpenRouter uses. Recorded in `known-feed-differences.json`, replacing the earlier Batch-row entries, which the feed no longer reports.
+
+## 2026-12-15 full audit (pricing watch #647)
+
+- Checked all 54 existing entries against [OpenAI pricing](https://developers.openai.com/api/docs/pricing.md), [deprecations](https://developers.openai.com/api/docs/deprecations) and the [Daybreak Blue](https://developers.openai.com/api/docs/models/gpt-daybreak-blue-latest) and [Red](https://developers.openai.com/api/docs/models/gpt-daybreak-red-latest) aliases. The live Standard and Fast rates agree with the table. Retired models omitted from the current pricing page retain their last verified rates and dates.
+- Added [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra). The explicit `gpt-6.3-astra:batch` id gets its own entry so the prefix lookup cannot charge Standard rates. No Batch discount is inferred from an ordinary model id. Prices below are USD per million tokens. The write column uses the 30-minute rate.
+
+| Mode | Input tokens | Input | Output | Cached input | Cache write |
+|---|---|---:|---:|---:|---:|
+| Standard | ≤272,000 | 8 | 40 | 0.40 | 10 |
+| Standard | >272,000 | 16 | 60 | 0.80 | 20 |
+| Fast | ≤272,000 | 16 | 80 | 0.80 | 20 |
+| Fast | >272,000 | 32 | 120 | 1.60 | 40 |
+| Batch | ≤272,000 | 4 | 20 | 0.20 | 5 |
+| Batch | >272,000 | 8 | 30 | 0.40 | 10 |
+
+- The first long prompt is **272,001** tokens. Some older GPT-5.4 and GPT-5.5 row labels still say `<272K`. The pricing page's context definition includes exactly 272K in the short tier, as do the [GPT-5.4](https://developers.openai.com/api/docs/models/gpt-5.4), [GPT-5.5](https://developers.openai.com/api/docs/models/gpt-5.5), [GPT-5.6 Sol](https://developers.openai.com/api/docs/models/gpt-5.6-sol) and [GPT-6.2 Astra](https://developers.openai.com/api/docs/models/gpt-6.2-astra) pages. Updated all affected tiers, including Fast, the Sol promotion and the Blue alias. The full table now also lists GPT-6 Sol's long and Fast rates.
+- The deprecations page now points GPT-5, GPT-5 Pro, o3, o3-pro, GPT-5.1 and GPT-5.3 Codex to `gpt-6.2-sol`. The Codex Fast alias follows the same recommendation.
