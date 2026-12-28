@@ -495,6 +495,23 @@ describe("Claude Opus 5.5 pricing", () => {
   });
 });
 
+describe("Claude 5.6 pricing", () => {
+  // Without their own rows these ids match claude-opus-5 and claude-sonnet-5.
+  it.each([
+    ["claude-opus-5-6", "standard", 4, 20, 5, 0.2],
+    ["claude-opus-5-6[1m]", "standard", 4, 20, 5, 0.2],
+    ["claude-opus-5-6", "fast", 8, 40, 10, 0.4],
+    ["claude-sonnet-5-6", "standard", 2, 10, 2.5, 0.1],
+  ] as const)("prices %s (%s) at its own rates", (model, serviceTier, input, output, cacheWrite, cacheRead) => {
+    const price = (...tokens: [number, number, number, number]) =>
+      calculateModelPrice(model, ...tokens, { serviceTier });
+    expect(price(oneMillionTokens, 0, 0, 0)).toBeCloseTo(input);
+    expect(price(0, oneMillionTokens, 0, 0)).toBeCloseTo(output);
+    expect(price(0, 0, oneMillionTokens, 0)).toBeCloseTo(cacheWrite);
+    expect(price(0, 0, 0, oneMillionTokens)).toBeCloseTo(cacheRead);
+  });
+});
+
 describe("Claude 5.5 pricing updates (2026-10-10)", () => {
   // 1M input + 1M output + 1M cache read.
   it("prices Sonnet 5.5 cache reads at 0.05x input", () => {

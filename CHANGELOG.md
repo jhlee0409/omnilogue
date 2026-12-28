@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Windows gives the main window and new windows the title **Omnilogue** so they can be identified in Alt+Tab ([#916](https://github.com/jhlee0409/omnilogue/issues/916)).
 - Cost estimates cover GPT-6.3 Astra, its explicit Batch variant, MiniMax M4 and M4 Highspeed. Global statistics and individual requests now agree on when long-context rates start, at 272,001 input tokens for OpenAI and 200,000 for xAI ([#647](https://github.com/jhlee0409/omnilogue/issues/647)).
+- Claude Opus 5.6 and Sonnet 5.6 cost estimates use their own prices. Opus 5.6 was priced as Opus 5 ($5 / $25 instead of $4 / $20 per 1M input / output tokens), and cache reads on both models were priced too high ([#647](https://github.com/jhlee0409/omnilogue/issues/647)).
 
 ## [2.2.6] - 2026-12-15
 
