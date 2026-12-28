@@ -18,7 +18,10 @@
 //! and the frontend's prices differ from it (there). Regenerate with
 //! `CCHV_UPDATE_GOLDEN=1 cargo test --lib pricing_matrix -- --test-threads=1`.
 
-use super::{bucket_cost, matches_model_key, price_table, Pricing, SOURCE_COST_ONLY_PROVIDER_IDS};
+use super::{
+    bucket_cost, context_tier_min_tokens, matches_model_key, price_table, Pricing,
+    SOURCE_COST_ONLY_PROVIDER_IDS,
+};
 use crate::commands::stats::usage_breakdown::{PricedModelStats, PricingSource};
 use crate::models::{ModelContextStats, ModelStats};
 use serde::Serialize;
@@ -345,7 +348,10 @@ fn bucket_rule_cases() -> Vec<Case> {
         "gemini-3-pro-image-preview",
         "gemini-2.0-flash-live-001",
         "gemini-omni-flash",
+        "gemini-omni-1.1-flash",
+        "gemini-omni-1.2-flash",
         "gemini-nano-banana-2",
+        "gemini-nano-banana-3",
         "gemini-3.5-live-translate",
         "gemini-3.1-flash-live",
         "gpt-4o-audio-preview",
@@ -491,6 +497,18 @@ fn pricing_matrix_fixture_matches_the_ranking_mirror() {
         "{} has a different number of cases (regenerate with CCHV_UPDATE_GOLDEN=1)",
         path.display()
     );
+}
+
+/// Replacing each request's actual context size with its aggregate bucket
+/// must preserve the price on both sides of every boundary in the matrix.
+#[test]
+fn context_buckets_preserve_every_price_in_the_matrix() {
+    for mut case in matrix_cases() {
+        for tokens in case.contexts.iter_mut().flatten() {
+            *tokens = context_tier_min_tokens(&case.model, *tokens);
+        }
+        assert_eq!(bucket_cost(&case.bucket()), case.cost, "{}", case.rule);
+    }
 }
 
 /// Every model prices its own name, and a dated, decorated form of it

@@ -49,7 +49,7 @@ const TOKEN_UNSUPPORTED_MODEL_PATTERNS: [&str; 10] = [
     r"^(?:gemini-2\.5-(?:flash|pro)-preview-tts)(?:-|$)",
     r"^gemini-2\.5-flash-(?:native-audio|image)(?:-|$)",
     r"^gemini-.*-(?:tts|native-audio|audio|live|image|image-generation|video-generation)(?:-|$)",
-    r"^gemini-omni-flash(?:-|$)",
+    r"^gemini-omni-(?:1\.[12]-)?flash(?:-|$)",
     r"^gemini-nano-banana(?:-|$)",
     r"^gemini-(?:3\.5-live-translate|3\.1-flash-live)(?:-|$)",
     r"^gpt-(?:4o(?:-mini)?|4\.1(?:-mini)?)-(?:audio|realtime|tts|transcribe|search-preview)(?:-|$)",
@@ -252,6 +252,37 @@ fn matches_model_key(segment: &str, key: &str) -> bool {
         .is_some_and(|rest| rest.is_empty() || rest.starts_with(['-', '@', ':']))
 }
 
+/// Use the same longest key for grouping requests and pricing the resulting
+/// buckets. Most requests carry an exact model id.
+fn model_entry(segment: &str) -> Option<&'static Pricing> {
+    let models = &price_table().models;
+    models.get(segment).or_else(|| {
+        models
+            .iter()
+            .filter(|(key, _)| matches_model_key(segment, key))
+            .max_by_key(|(key, _)| key.len())
+            .map(|(_, entry)| entry)
+    })
+}
+
+/// Keep requests on opposite sides of any price boundary in separate
+/// buckets. A boundary may exist only in a past period (Gemini 2.5 Pro)
+/// or a service tier. Pricing selects the applicable rate after aggregation.
+pub(in crate::commands::stats) fn context_tier_min_tokens(model_name: &str, tokens: u64) -> u64 {
+    let normalized = normalize_model_name(model_name);
+    let Some(entry) = model_entry(model_segment(&normalized)) else {
+        return 0;
+    };
+    std::iter::once(entry)
+        .chain(&entry.earlier_rates)
+        .flat_map(|base| std::iter::once(base).chain(base.service_tiers.values()))
+        .flat_map(|tier| &tier.context_tiers)
+        .filter_map(|tier| tier.min_context_tokens)
+        .filter(|&min| tokens >= min)
+        .max()
+        .unwrap_or(0)
+}
+
 /// `findModelPricing`: the longest matching key; inside it the earlier rate
 /// period `rates_until` names (else the entry's own rates), in that period
 /// the requested service tier (`priority` = `fast`) or the base rates, then
@@ -283,34 +314,15 @@ fn find_pricing(
             }
         });
 
-    // (key length, context threshold) of the best candidate so far; keys of
-    // equal length cannot both match one segment, so this is the frontend's
-    // sort-then-first.
-    let mut best: Option<((usize, u64), &'static Pricing)> = None;
-    for (key, entry) in &price_table().models {
-        if !matches_model_key(segment, key) {
-            continue;
-        }
-        let base = entry.period(rates_until);
-        let pricing = tier
-            .as_deref()
-            .and_then(|tier| base.service_tiers.get(tier))
-            .unwrap_or(base);
-        for candidate in std::iter::once(pricing).chain(&pricing.context_tiers) {
-            if candidate
-                .min_context_tokens
-                .is_some_and(|min| context_tokens < min)
-            {
-                continue;
-            }
-            let rank = (key.len(), candidate.min_context_tokens.unwrap_or(0));
-            match best {
-                Some((best_rank, _)) if best_rank >= rank => {}
-                _ => best = Some((rank, candidate)),
-            }
-        }
-    }
-    best.map(|(_, pricing)| pricing)
+    let base = model_entry(segment)?.period(rates_until);
+    let pricing = tier
+        .as_deref()
+        .and_then(|tier| base.service_tiers.get(tier))
+        .unwrap_or(base);
+    std::iter::once(pricing)
+        .chain(&pricing.context_tiers)
+        .filter(|row| row.min_context_tokens.unwrap_or(0) <= context_tokens)
+        .max_by_key(|row| row.min_context_tokens.unwrap_or(0))
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

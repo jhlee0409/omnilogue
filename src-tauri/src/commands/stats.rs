@@ -30,7 +30,7 @@ mod path_safety_tests;
 mod recording_tests;
 pub(crate) mod session_files;
 pub mod usage_breakdown;
-use usage_breakdown::ranking::{intern_rates_until, rate_period_until};
+use usage_breakdown::ranking::{context_tier_min_tokens, intern_rates_until, rate_period_until};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 enum StatsProvider {
@@ -1174,76 +1174,6 @@ fn split_model_usage_key(key: &str) -> (&str, Option<&str>) {
         .map_or((key, None), |(model_name, service_tier)| {
             (model_name, Some(service_tier))
         })
-}
-
-fn context_tier_min_tokens(model_name: &str, context_tokens: u64) -> u64 {
-    let normalized = model_name.trim().to_ascii_lowercase();
-    let model = normalized
-        .strip_prefix("models/")
-        .unwrap_or(&normalized)
-        .rsplit('/')
-        .next()
-        .unwrap_or(&normalized);
-    let matches_model = |key: &str| {
-        model == key
-            || model.starts_with(&format!("{key}-"))
-            || model.starts_with(&format!("{key}@"))
-            || model.starts_with(&format!("{key}:"))
-    };
-    let threshold = if [
-        "gpt-5.6",
-        "gpt-5.6-sol",
-        "gpt-5.6-terra",
-        "gpt-5.6-luna",
-        "gpt-5.5",
-        "gpt-5.4",
-        "gpt-6-sol",
-        "gpt-6.1-sol",
-        "gpt-6-luna",
-        "gpt-6-astra",
-        "gpt-6-cyber",
-        "gpt-6.1-terra",
-        "gpt-6.2-sol",
-        "gpt-6.2-astra",
-    ]
-    .into_iter()
-    .any(matches_model)
-    {
-        Some(272_001)
-    } else if matches_model("gemini-3.1-pro-preview") || matches_model("gemini-2.5-pro") {
-        Some(200_001)
-    } else if matches_model("minimax-m3") {
-        Some(512_001)
-    } else if matches_model("claude-haiku-5-5") {
-        // Billed by prompt length: over 100,000 tokens, cache reads and
-        // writes included.
-        Some(100_001)
-    } else if [
-        "grok-4.7",
-        "grok-4.6",
-        "grok-4.5",
-        "grok-4.5-build",
-        "grok-build-latest",
-        "grok-build-0.1",
-        "grok-code-fast-1-0825",
-        "grok-code-fast-1",
-        "grok-code-fast",
-        "grok-4.3",
-        "grok-4.20-multi-agent-0309",
-        "grok-4.20-0309-reasoning",
-        "grok-4.20-0309-non-reasoning",
-        "grok-build",
-    ]
-    .into_iter()
-    .any(matches_model)
-    {
-        Some(200_001)
-    } else {
-        None
-    };
-    threshold
-        .filter(|threshold| context_tokens >= *threshold)
-        .unwrap_or(0)
 }
 
 #[derive(Clone, Default)]
@@ -9594,6 +9524,53 @@ mod tests {
     #[cfg(unix)]
     #[test]
     #[serial]
+    fn codex_session_lists_and_global_stats_skip_symlinked_session_roots() {
+        use crate::providers::codex;
+        use std::os::unix::fs::symlink;
+
+        let _home = crate::test_utils::SandboxHome::new();
+        for root in ["sessions", "archived_sessions"] {
+            let dir = TempDir::new().unwrap();
+            let _codex = EnvVarGuard::set("CODEX_HOME", dir.path());
+            let folder = dir.path().join(root);
+            fs::create_dir(&folder).unwrap();
+            fs::write(
+                folder.join("rollout-root.jsonl"),
+                rollout_stats_body("/local", 100),
+            )
+            .unwrap();
+
+            let check = |expected| {
+                let projects = codex::scan_projects().unwrap();
+                let single = codex::load_sessions("codex:///local", false).unwrap();
+                let grouped = codex::load_sessions_by_cwd().unwrap();
+                let (stats, _) = collect_provider_global_file_stats(
+                    StatsProvider::Codex,
+                    StatsMode::BillingTotal,
+                    None,
+                    None,
+                );
+                assert_eq!(projects.len(), expected, "project scan: {root}");
+                assert_eq!(single.len(), expected, "project sessions: {root}");
+                assert_eq!(
+                    grouped.get("/local").map_or(0, Vec::len),
+                    expected,
+                    "grouped: {root}"
+                );
+                assert_eq!(stats.len(), expected, "global stats: {root}");
+            };
+            check(1);
+            // The same readable rollout is now behind a link at the walk root.
+            let moved = dir.path().join("moved");
+            fs::rename(&folder, &moved).unwrap();
+            symlink(moved, folder).unwrap();
+            check(0);
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    #[serial]
     fn global_rollout_stats_skip_linked_children_after_warming_the_cache() {
         use std::os::unix::fs::symlink;
 
@@ -10894,6 +10871,33 @@ mod tests {
     }
 
     #[test]
+    fn context_buckets_follow_the_price_table_at_each_boundary() {
+        for (model, threshold) in [
+            ("openai/gpt-6.3-astra-2026-12-11", 272_001),
+            ("gpt-6.3-astra:batch", 272_001),
+            ("gpt-daybreak-blue-latest", 272_001),
+            ("grok-4.7", 200_000),
+            ("claude-haiku-5-5[1m]", 100_001),
+            // Only the earlier price period has a long-context rate.
+            ("gemini-2.5-pro", 200_001),
+        ] {
+            assert_eq!(context_tier_min_tokens(model, threshold - 1), 0, "{model}");
+            assert_eq!(
+                context_tier_min_tokens(model, threshold),
+                threshold,
+                "{model}"
+            );
+            assert_eq!(
+                context_tier_min_tokens(model, threshold + 1),
+                threshold,
+                "{model}"
+            );
+        }
+        // The longer key has no context tier even though gpt-5.4 has one.
+        assert_eq!(context_tier_min_tokens("gpt-5.4-mini", 400_000), 0);
+    }
+
+    #[test]
     fn model_stats_preserve_context_buckets_and_normalize_fast_tier() {
         assert_eq!(
             context_tier_min_tokens("openai/gpt-5.6-terra-2026-01-01", 272_001),
@@ -10909,7 +10913,6 @@ mod tests {
         assert_eq!(context_tier_min_tokens("gpt-6.1-sol", 272_001), 272_001);
         assert_eq!(context_tier_min_tokens("gpt-6-luna", 272_001), 272_001);
         assert_eq!(context_tier_min_tokens("gpt-6-astra", 272_001), 272_001);
-        assert_eq!(context_tier_min_tokens("grok-4.7", 200_001), 200_001);
 
         let model_key = model_usage_key("gpt-5.6-terra", Some("priority"));
         let mut model_usage = HashMap::new();

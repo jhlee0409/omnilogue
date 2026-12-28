@@ -161,3 +161,9 @@ Every Gemini entry re-checked against https://ai.google.dev/gemini-api/docs/pric
 
 - **`gemini-4-argon` retires 2026-12-15.** https://ai.google.dev/gemini-api/docs/deprecations (now served from aistudio.google.com/docs/deprecations), "Gemini 4 models": `gemini-4-argon`, released October 13, 2026, shutdown December 15, 2026, replacement `gemini-4-carbon`; "API requests to gemini-4-argon will automatically route to gemini-4-carbon" at Gemini 4 Carbon rates. Recorded `deprecatedAt: 2026-12-15`, `replacedBy: gemini-4-carbon`. The pricing page lists both at $4.00 / $20.00 / $0.20 (Standard, paid tier), so the routed period needs no new `earlierRates` item. LiteLLM reported the date first.
 - **`gemini-omni-1.1-flash` / `gemini-omni-1.2-flash`** are still listed by the watch as new models; they stay excluded (video generation, see the 2026-11-22 audit) and drop out of the 45-day window in December.
+
+## 2026-12-15 full audit (pricing watch #647)
+
+- Compared all 15 entries with the [paid Standard prices](https://ai.google.dev/gemini-api/docs/pricing), [deprecation schedule](https://ai.google.dev/gemini-api/docs/deprecations) and [API changelog](https://ai.google.dev/gemini-api/docs/changelog#10-08-2026). Argon requests route to Carbon from 2026-12-15 at the recorded $4 input, $20 output and $0.20 cached input per million tokens. The Gemini 2.5 Pro and Flash routes are already recorded.
+- The 3.6 and 3.8 Flash promotions run through 2026-12-31. The 3.5 and 3.7 Flash endpoints now route to 3.6 and 3.8 respectively. Google omits the two original ids from the price list and gives no separate billing schedule for them. Kept their last verified rows. The four January 1 changes in the watch remain scheduled.
+- Nano Banana 3 has different output rates for images and text. Omni 1.1 and 1.2 Flash generate video. A token total cannot distinguish these outputs, so these three feed ids remain unpriced. The weekly watch lists new ids for 45 days.
