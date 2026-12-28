@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Windows gives the main window and new windows the title **Omnilogue** so they can be identified in Alt+Tab ([#916](https://github.com/jhlee0409/omnilogue/issues/916)).
+
 ## [2.2.6] - 2026-12-15
 
 ### Changed
