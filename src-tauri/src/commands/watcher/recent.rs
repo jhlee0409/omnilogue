@@ -541,7 +541,8 @@ mod tests {
         recent.register(view("active"), now + INTERVAL);
         recent.register(View::Forget("removed/".into()), now + INTERVAL);
         assert_eq!(recent.sessions.len(), 2);
-        fs::write(&path, "added").unwrap();
+        // A different length: both writes can share one timestamp on Windows.
+        fs::write(&path, "first, then more").unwrap();
         let events = RefCell::new(Vec::new());
         recent.check_sessions(now + LIFETIME, &|_| panic!(), |id| {
             events.borrow_mut().push(id.to_owned());
