@@ -144,14 +144,18 @@ describe.skipIf(!enabled)("settings write scope in real WebKit at 390px / 125%",
         const scope = document.querySelector('[data-testid="settings-scope-line"]').getBoundingClientRect();
         const active = document.activeElement, field = active.getBoundingClientRect();
         const hit = document.elementFromPoint(field.x + field.width / 2, field.y + field.height / 2);
-        return { tag: active.tagName, scope: { top: scope.top, bottom: scope.bottom }, field: { top: field.top, bottom: field.bottom }, hit: active === hit || active.contains(hit) };
+        // For the failure message only: a covering element often has no id of
+        // its own, so its nearest identifiable ancestor is named too.
+        const name = element => element && [element.tagName, element.id && `#${element.id}`, ...["data-testid", "aria-label", "class"].map(key => element.getAttribute(key) && `[${key}="${element.getAttribute(key).slice(0, 60)}"]`)].filter(Boolean).join("");
+        return { tag: active.tagName, scope: { top: scope.top, bottom: scope.bottom }, field: { top: field.top, bottom: field.bottom, left: field.left, right: field.right }, hit: active === hit || active.contains(hit),
+          focused: name(active), topmost: name(hit), topmostWithin: name(hit?.parentElement?.closest("[id], [data-testid]") ?? null), viewport: { width: window.innerWidth, height: window.innerHeight } };
       });
       // Positive control: the same native focus is unobscured without sticky.
       await header.evaluate(element => { element.style.position = "static"; });
       await input.focus(); await settle(session);
       const control = await measureFocus();
       expect(control.field.top >= control.scope.bottom || control.field.bottom <= control.scope.top).toBe(true);
-      expect(control.hit).toBe(true);
+      expect(control.hit, JSON.stringify(control)).toBe(true);
       await header.evaluate(element => { element.style.removeProperty("position"); });
       await page.getByRole("button", { name: session.t("settingsManager.mode.json"), exact: true }).focus();
       await input.focus(); await settle(session);
@@ -163,7 +167,8 @@ describe.skipIf(!enabled)("settings write scope in real WebKit at 390px / 125%",
         // Keep that attempt in the report, but it is not a focused field.
         if (["BODY", "HTML"].includes(position.tag)) continue;
         expect(position.field.top >= position.scope.bottom || position.field.bottom <= position.scope.top, JSON.stringify(position)).toBe(true);
-        expect(position.hit).toBe(true);
+        // Every step so far: the key that failed and where focus came from.
+        expect(position.hit, JSON.stringify(positions)).toBe(true);
       }
       expect(positions.some(position => position.tag === "INPUT")).toBe(true);
       await inspect(session, `${locale}-keyboard-fields`);
