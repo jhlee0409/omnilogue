@@ -92,6 +92,26 @@
       "cacheWrite": 12.5,
       "cacheWriteOneHour": 20
     },
+    "claude-opus-5-6": {
+      "provider": "anthropic",
+      "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "verifiedAt": "2026-12-29",
+      "note": "Cache reads are 0.05x base input ($0.20). Fast mode bills $8/$40 and is offered on Google Cloud only, not on the Claude API; cache multipliers stack on top.",
+      "input": 4,
+      "output": 20,
+      "cacheRead": 0.2,
+      "cacheWrite": 5,
+      "cacheWriteOneHour": 8,
+      "serviceTiers": {
+        "fast": {
+          "input": 8,
+          "output": 40,
+          "cacheRead": 0.4,
+          "cacheWrite": 10,
+          "cacheWriteOneHour": 16
+        }
+      }
+    },
     "claude-opus-5-5": {
       "provider": "anthropic",
       "source": "https://platform.claude.com/docs/en/about-claude/pricing",
@@ -207,6 +227,17 @@
       "cacheRead": 1.5,
       "cacheWrite": 18.75,
       "cacheWriteOneHour": 30
+    },
+    "claude-sonnet-5-6": {
+      "provider": "anthropic",
+      "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "verifiedAt": "2026-12-29",
+      "note": "Cache reads are 0.05x base input ($0.10). No fast mode.",
+      "input": 2,
+      "output": 10,
+      "cacheRead": 0.1,
+      "cacheWrite": 2.5,
+      "cacheWriteOneHour": 4
     },
     "claude-sonnet-5-5": {
       "provider": "anthropic",

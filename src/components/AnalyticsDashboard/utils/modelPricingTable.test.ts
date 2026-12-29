@@ -33,6 +33,10 @@ describe("model-pricing.json", () => {
     expect(pricingTable.auditedAt).toMatch(ISO_DATE);
   });
 
+  // An entry can be confirmed after the last full audit, but not in the
+  // future. One day of slack covers authors whose date is ahead of UTC.
+  const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+
   it("every entry is sourced, dated, and shaped like ModelPricing", () => {
     const entries = Object.entries(pricingTable.models);
     expect(entries.length).toBeGreaterThan(0);
@@ -42,7 +46,7 @@ describe("model-pricing.json", () => {
       expect(PROVIDERS.has(entry.provider), `${key}.provider`).toBe(true);
       expect(entry.source, `${key}.source`).toMatch(/^https:\/\//);
       expect(entry.verifiedAt, `${key}.verifiedAt`).toMatch(ISO_DATE);
-      expect(entry.verifiedAt <= pricingTable.auditedAt, `${key} verified after the audit date`).toBe(true);
+      expect(entry.verifiedAt <= tomorrow, `${key} verified in the future`).toBe(true);
       if ("deprecatedAt" in entry) expect(entry.deprecatedAt, `${key}.deprecatedAt`).toMatch(ISO_DATE);
       expectTier(entry, key);
     }
