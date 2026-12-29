@@ -5,7 +5,8 @@
 #
 # Usage: pwsh scripts/ci/launch-smoke.ps1 <binary> <out-dir>
 # Writes screenshots, app logs and summary.txt to <out-dir>. Exits nonzero if
-# the app dies or no window shows within -TimeoutSec seconds.
+# the app dies, no window shows within -TimeoutSec seconds, or the main
+# window has no native title or carries a tool-window or no-activate style.
 param(
   [Parameter(Mandatory)] [string] $Binary,
   [Parameter(Mandatory)] [string] $OutDir,
@@ -29,6 +30,8 @@ public static class Win {
   [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, System.Text.StringBuilder text, int count);
+  [DllImport("user32.dll")] public static extern int GetWindowLongW(IntPtr h, int index);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
   [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
   [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
@@ -130,6 +133,16 @@ function Start-Launch([int] $n) {
   $ms = $clock.ElapsedMilliseconds
   Start-Sleep -Seconds 2 # let the page paint before the screenshot
   Save-Screenshot (Join-Path $OutDir "windows-launch-$n.png")
+  # Check the actual top-level HWND used by the switcher, including after
+  # restoring a saved frame. The WebView's document title is separate (#916).
+  $title = [System.Text.StringBuilder]::new(256)
+  [void][Win]::GetWindowText($window.Handle, $title, $title.Capacity)
+  $exStyle = [Win]::GetWindowLongW($window.Handle, -20) # GWL_EXSTYLE
+  $excludedStyles = 0x00000080 -bor 0x08000000 # WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE
+  if ([string]::IsNullOrWhiteSpace($title.ToString()) -or ($exStyle -band $excludedStyles)) {
+    Fail "launch ${n}: unexpected main window title '$title' or extended style 0x$($exStyle.ToString('x')) for Alt+Tab"
+  }
+  Log "launch ${n}: native title '$title', extended style 0x$($exStyle.ToString('x'))"
   Log "launch ${n}: window 0x$($window.Handle.ToString('x')) visible after ${ms}ms, rect x=$($window.X) y=$($window.Y) w=$($window.W) h=$($window.H), screenshot windows-launch-$n.png"
   return $window
 }

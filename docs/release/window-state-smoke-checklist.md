@@ -5,8 +5,9 @@ Added with window size/position restore (plan T11b). The app owns it end to end 
 (`"visible": false`); in `setup` the saved frame is corrected for the monitors present now and
 applied, then the window is shown. The placement rules are unit-tested and macOS was checked on a
 real app. On Windows and Linux, CI's launch smoke (`scripts/ci/launch-smoke.*`) checks that the
-window shows, that moving it writes the state file and that a second launch shows again; this
-checklist is the manual reference for what CI cannot see (multi-monitor layouts, DPI, title bars
+window shows, that moving it writes the state file and that a second launch restores the frame.
+On Windows it also checks the native title and extended window styles on both launches.
+This checklist is the manual reference for what CI cannot see (multi-monitor layouts, DPI, title bars
 and panels differ per platform). It is not a release gate.
 
 Run on the **CI build artifacts** (Windows `.exe`/`.msi`, Linux `.AppImage` and `.deb`) of the
@@ -47,6 +48,9 @@ Artifact / SHA: ____________________  Tester / date: ____________________
       (Windows reports a minimized window at −32000; that is never saved).
 - [ ] Launch a second instance while the first is open: the first window is focused, its size and
       position do not change.
+- [ ] On Windows, switch from Omnilogue to another app and press Alt+Tab once to return.
+      Hold Alt+Tab and check that the switcher lists Omnilogue. Repeat after restoring a saved
+      frame and with a second window opened via Ctrl+Shift+N (#916).
 
 ## B. Off-screen correction (both platforms)
 A frame is kept when 100 × 32 logical px of its title bar lie inside a monitor's work area and it

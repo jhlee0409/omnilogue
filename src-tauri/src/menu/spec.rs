@@ -537,7 +537,8 @@ mod tests {
         }
         // Tauri merges a platform file as a JSON merge patch: an array is
         // replaced whole, so the Windows file repeats every window and may
-        // differ only in `zoomHotkeysEnabled`.
+        // differ only in zoom handling and the main window's native title
+        // for Alt+Tab (#916).
         let on_windows: serde_json::Value =
             serde_json::from_str(include_str!("../../tauri.windows.conf.json")).unwrap();
         let windows_windows = on_windows["app"]["windows"].as_array().unwrap();
@@ -545,6 +546,9 @@ mod tests {
         for (main, win) in windows.iter().zip(windows_windows) {
             let mut expected = main.clone();
             expected["zoomHotkeysEnabled"] = serde_json::json!(true);
+            if main["label"] == "main" {
+                expected["title"] = serde_json::json!(Labels::new("en").app_name());
+            }
             assert_eq!(win, &expected);
         }
         assert_eq!(
