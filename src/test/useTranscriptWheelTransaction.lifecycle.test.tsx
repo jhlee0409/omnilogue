@@ -150,9 +150,27 @@ it("M9: restores normal onChange semantics after a failed coverage commit withou
   expect(f.onChange.mock.calls.some(([, sync]) => sync === true)).toBe(true);
 });
 
+it("logs geometry once per coverage failure episode and logs again after dismissal", () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  const report = vi.spyOn(toast, "error");
+  const f = fixture();
+  f.wheel();
+  f.wheel();
+  expect(log).toHaveBeenCalledTimes(1);
+  expect(log).toHaveBeenCalledWith("Transcript wheel transaction failed", {
+    reason: "incomplete-viewport-coverage", delta: 1000, before: 0, priorLogical: 0.25,
+    destination: 1000, physicalOrigin: 0, coveredUntil: 1000, neededUntil: 1100,
+    viewportHeight: 100, scrollHeight: 10000, mountedRows: 0,
+  });
+  act(() => report.mock.calls[0]?.[1]?.onDismiss?.(toast.getToasts()[0]!));
+  f.wheel();
+  expect(log).toHaveBeenCalledTimes(2);
+});
+
 it("restores the exact prior logical and physical state before propagating a live-owner exception", () => {
   const f = fixture();
   const report = vi.spyOn(toast, "error");
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
   const boom = new Error("live-render-notification-boom");
   f.onChange.mockImplementation(() => { if ((f.instance.scrollOffset ?? 0) > 100) throw boom; });
   const errors: unknown[] = [];
@@ -162,6 +180,9 @@ it("restores the exact prior logical and physical state before propagating a liv
     expect(f.wheel().defaultPrevented).toBe(true);
     expect(errors).toEqual([boom]);
     expect(report).toHaveBeenCalledTimes(1);
+    expect(log).toHaveBeenCalledWith("Transcript wheel transaction failed", {
+      reason: "transaction-exception", error: boom,
+    });
     expect(f.instance.scrollOffset).toBe(0.25);
     expect(f.scroller.scrollTop).toBe(0);
     expect(f.scroller.scrollTo).not.toHaveBeenCalled();
