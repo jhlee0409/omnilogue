@@ -3,16 +3,22 @@ name: Rust Tests
 on:
   push:
     branches: [main, develop]
-    paths:
+    paths: &rust_paths
       - "src-tauri/**"
+      # Files outside src-tauri that the Rust code or its tests read. A change
+      # to one of them can break Rust with no change under src-tauri. When you
+      # add an `include_str!("../../src/...")` or a shared fixture, list it here.
+      - "src/commands/manifest.json"
+      - "src/components/AnalyticsDashboard/utils/calculations.ts"
+      - "src/data/model-pricing.json"
+      - "src/i18n/locales/*/common.json"
+      - "src/test/fixtures/codex-preservation-public.json"
+      - "src/test/fixtures/usageBreakdown.*.json"
       - "scripts/ci/launch-smoke.*"
       - ".github/workflows/rust-tests.yml"
   pull_request:
     branches: [main, develop]
-    paths:
-      - "src-tauri/**"
-      - "scripts/ci/launch-smoke.*"
-      - ".github/workflows/rust-tests.yml"
+    paths: *rust_paths
 
 env:
   CARGO_TERM_COLOR: always
