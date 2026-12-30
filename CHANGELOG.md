@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Gemini 4 cost estimates include the cache-write charge that starts on January 12, 2027.** Google charges 1.25x the input rate for cache writes from that day. Earlier usage keeps its price. The charge appears only for sessions whose log records cache-write tokens. Omnilogue finds none in Gemini CLI logs ([#647](https://github.com/jhlee0409/omnilogue/issues/647)).
+
 ## [2.2.7] - 2026-12-30
 
 ### Fixed

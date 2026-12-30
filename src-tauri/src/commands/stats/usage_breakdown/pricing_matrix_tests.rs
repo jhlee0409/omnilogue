@@ -610,8 +610,16 @@ fn earlier_periods_are_priced_apart_from_the_models_own_rates() {
             let earlier = cost(&format!("{key} until {until}: base rates"));
             let own = cost(&format!("{key}: base rates"));
             assert!(earlier.is_some() && own.is_some(), "{key}");
-            let same_rates = (period.input, period.output, period.cache_read)
-                == (row.input, row.output, row.cache_read);
+            let rates = |p: &Pricing| {
+                (
+                    p.input,
+                    p.output,
+                    p.cache_read,
+                    p.cache_write,
+                    p.cache_write_one_hour,
+                )
+            };
+            let same_rates = rates(period) == rates(row);
             assert_eq!(earlier == own, same_rates, "{key} until {until}");
             compared += 1;
         }
