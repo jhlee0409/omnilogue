@@ -967,6 +967,25 @@
         }
       }
     },
+    "gpt-6.2-cyber": {
+      "provider": "openai",
+      "source": "https://developers.openai.com/api/docs/pricing",
+      "verifiedAt": "2026-12-30",
+      "note": "Daybreak trusted-access cyber model. No Fast or Batch rate is published.",
+      "input": 40,
+      "output": 200,
+      "cacheRead": 2,
+      "cacheWrite": 50,
+      "contextTiers": [
+        {
+          "input": 80,
+          "output": 300,
+          "cacheRead": 4,
+          "cacheWrite": 100,
+          "minContextTokens": 272001
+        }
+      ]
+    },
     "gpt-6-cyber": {
       "provider": "openai",
       "source": "https://developers.openai.com/api/docs/pricing",
@@ -1718,6 +1737,16 @@
           "cacheWrite": null
         }
       ]
+    },
+    "gemini-helium": {
+      "provider": "google",
+      "source": "https://ai.google.dev/gemini-api/docs/pricing",
+      "verifiedAt": "2026-12-30",
+      "note": "Implicit caching only.",
+      "input": 1.5,
+      "output": 7.5,
+      "cacheRead": 0.075,
+      "cacheWrite": null
     },
     "gemini-4-hydrogen": {
       "provider": "google",
