@@ -48,7 +48,7 @@ describe("Grok model pricing", () => {
         oneMillionTokens,
         0,
         oneMillionTokens,
-        { contextTokens: 200_001 },
+        { contextTokens: 200_000 },
       ),
     ).toBeCloseTo(7.9);
     expect(
@@ -256,6 +256,28 @@ describe("provider pricing boundaries", () => {
     ).toBeNull();
   });
 
+  it.each([
+    ["openai/gpt-6.3-astra", "standard", 58.4, 96.8],
+    ["gpt-6.3-astra-2026-12-11", "fast", 116.8, 193.6],
+    ["openai/gpt-6.3-astra:batch", "standard", 29.2, 48.4],
+    ["gpt-6.2-astra", "standard", 58.4, 96.8],
+  ] as const)("prices %s (%s) on both sides of 272k input tokens", (model, serviceTier, short, long) => {
+    const price = (contextTokens: number) => calculateModelPrice(
+      model, oneMillionTokens, oneMillionTokens, oneMillionTokens, oneMillionTokens,
+      { contextTokens, serviceTier },
+    );
+    expect(price(272_000)).toBeCloseTo(short);
+    expect(price(272_001)).toBeCloseTo(long);
+  });
+
+  it("prices MiniMax M4 Highspeed separately from M4", () => {
+    const price = (model: string) => calculateModelPrice(
+      model, oneMillionTokens, oneMillionTokens, 0, oneMillionTokens,
+    );
+    expect(price("MiniMax-M4")).toBeCloseTo(3.95);
+    expect(price("minimax/MiniMax-M4-Highspeed")).toBeCloseTo(7.9);
+  });
+
   it("applies GPT-5.6 and GPT-5.4 long-context pricing", () => {
     expect(
       calculateModelPrice(
@@ -411,6 +433,9 @@ describe("provider pricing boundaries", () => {
       "gemini-2.5-flash-image",
       "gemini-3.1-pro-preview-image-generation",
       "gemini-omni-flash-preview",
+      "gemini-omni-1.1-flash",
+      "gemini-omni-1.2-flash",
+      "gemini-nano-banana-3",
       "gpt-4o-audio-preview",
       "gpt-4o-mini-transcribe",
       "gpt-4o-mini-search-preview",
@@ -467,6 +492,47 @@ describe("Claude Opus 5.5 pricing", () => {
     expect(
       calculateModelPrice("claude-opus-5-5[1m]", oneMillionTokens, oneMillionTokens, 0, oneMillionTokens)
     ).toBeCloseTo(24.2);
+  });
+});
+
+describe("Claude 5.6 pricing", () => {
+  // Without their own rows these ids match claude-opus-5 and claude-sonnet-5.
+  it.each([
+    ["claude-opus-5-6", "standard", 4, 20, 5, 0.2],
+    ["claude-opus-5-6[1m]", "standard", 4, 20, 5, 0.2],
+    ["claude-opus-5-6", "fast", 8, 40, 10, 0.4],
+    ["claude-sonnet-5-6", "standard", 2, 10, 2.5, 0.1],
+  ] as const)("prices %s (%s) at its own rates", (model, serviceTier, input, output, cacheWrite, cacheRead) => {
+    const price = (...tokens: [number, number, number, number]) =>
+      calculateModelPrice(model, ...tokens, { serviceTier });
+    expect(price(oneMillionTokens, 0, 0, 0)).toBeCloseTo(input);
+    expect(price(0, oneMillionTokens, 0, 0)).toBeCloseTo(output);
+    expect(price(0, 0, oneMillionTokens, 0)).toBeCloseTo(cacheWrite);
+    expect(price(0, 0, 0, oneMillionTokens)).toBeCloseTo(cacheRead);
+  });
+});
+
+describe("GPT-6.2 Cyber and Gemini Helium pricing", () => {
+  // 100k tokens per class stays in the short tier; 1M input is in the long one.
+  it.each([
+    ["gpt-6.2-cyber", 100_000, 4, 20, 5, 0.2],
+    ["openai/gpt-6.2-cyber", oneMillionTokens, 80, 300, 100, 4],
+    ["gemini-helium", 100_000, 0.15, 0.75, 0, 0.0075],
+    ["google/gemini-helium", oneMillionTokens, 1.5, 7.5, 0, 0.075],
+  ] as const)("prices %s at %i tokens per class", (model, tokens, input, output, cacheWrite, cacheRead) => {
+    const price = (...classes: [number, number, number, number]) =>
+      calculateModelPrice(model, ...classes, { contextTokens: tokens });
+    expect(price(tokens, 0, 0, 0)).toBeCloseTo(input, 6);
+    expect(price(0, tokens, 0, 0)).toBeCloseTo(output, 6);
+    expect(price(0, 0, tokens, 0)).toBeCloseTo(cacheWrite, 6);
+    expect(price(0, 0, 0, tokens)).toBeCloseTo(cacheRead, 6);
+  });
+
+  it("starts the GPT-6.2 Cyber long rate at 272,001 input tokens", () => {
+    const at = (contextTokens: number) =>
+      calculateModelPrice("gpt-6.2-cyber", oneMillionTokens, 0, 0, 0, { contextTokens });
+    expect(at(272_000)).toBeCloseTo(40);
+    expect(at(272_001)).toBeCloseTo(80);
   });
 });
 

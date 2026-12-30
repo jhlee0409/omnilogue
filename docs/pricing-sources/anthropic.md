@@ -148,3 +148,24 @@ Every Anthropic entry re-checked against https://platform.claude.com/docs/en/abo
 
 - **`claude-opus-4-5` retires 2027-01-22.** https://platform.claude.com/docs/en/about-claude/model-deprecations, "2026-11-23: Claude Opus 4.5 model": `| January 22, 2027 | claude-opus-4-5-20251101 | claude-opus-5-5 |`, "This retirement includes `claude-opus-4-5`, the same model's ID without a date." Recorded `deprecatedAt: 2027-01-22`, `replacedBy: claude-opus-5-5`. Rates unchanged.
 - `claude-haiku-4-5-20251001` still shows only "Not sooner than October 15, 2026", which is not recorded.
+
+## 2026-12-15 full audit (pricing watch #647)
+
+- Compared all 27 entries with [Anthropic pricing](https://platform.claude.com/docs/en/about-claude/pricing) and [model retirements](https://platform.claude.com/docs/en/about-claude/model-deprecations). The published base, cache and Fast prices match. Haiku 5.5 still switches above 100,000 input tokens.
+- The migration guide now recommends `claude-sonnet-5-5` for Sonnet 4, 3.7 and 3.5. The retirement dates are unchanged. Opus 4.5 retires on 2027-01-22. Mythos Preview has no confirmed shutdown date.
+- The Fast table lists Fable and Mythos 5.2, Opus 5.5 and Opus 5. Kept the last verified Opus 4.8 Fast price and its prior verification date for historical usage. Models absent from the price table also keep their last verified prices and dates.
+
+## 2026-12-29 Claude 5.6 (pricing watch #647)
+
+Targeted check against [Anthropic pricing](https://platform.claude.com/docs/en/about-claude/pricing), [Fast mode](https://platform.claude.com/docs/en/build-with-claude/fast-mode) and the [models overview](https://platform.claude.com/docs/en/about-claude/models/overview), not a full audit. Prices are USD per million tokens.
+
+| Model | Input | Output | Cache read | 5m write | 1h write |
+|---|---:|---:|---:|---:|---:|
+| `claude-opus-5-6` | 4 | 20 | 0.20 | 5 | 8 |
+| `claude-opus-5-6` Fast | 8 | 40 | 0.40 | 10 | 16 |
+| `claude-sonnet-5-6` | 2 | 10 | 0.10 | 2.50 | 4 |
+
+- Both models need their own key. Before this change they matched `claude-opus-5` ($5 / $25, cache read $0.50) and `claude-sonnet-5` (cache read $0.20).
+- Cache reads are 0.05x base input. The Fast cache prices are derived: the Fast mode page says the caching multipliers apply on top of Fast prices.
+- Fast mode for Opus 5.6 is offered on Google Cloud only. Sonnet 5.6 has none.
+- Neither model has a long-context rate. The full 1M window is billed at standard prices.

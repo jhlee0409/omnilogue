@@ -241,13 +241,18 @@ export const useMessageVirtualization = ({
       const mounted = mountedRowKeys.current.get(node) === key;
       const highlightChanged = mounted && previousMatches !== matchedUuids &&
         typeof key === "string" && previousMatches?.has(key) !== matchedUuids?.has(key);
-      if (mounted && !highlightChanged) continue;
+      // Existing rows can resize before ResizeObserver delivers (for example
+      // when Markdown or an image finishes laying out). Their old cached size
+      // leaves gaps between absolute row positions during an owned wheel.
+      // Reconcile them in that commit as well, before coverage is checked.
+      if (mounted && !highlightChanged && !wheelTransaction.active.current) continue;
       mountedRowKeys.current.set(node, key);
       // Idle refs already measure synchronously. During wheel scrolling core
-      // skips that read; reconcile each new node/key once before paint instead
-      // of waiting for RO (and another estimated range to mount).
+      // skips that read; reconcile new nodes and changed mounted heights
+      // before paint instead of waiting for RO to correct the positions.
       if (virtualizer.isScrolling || highlightChanged) {
-        measurements.push({ index, height: virtualizer.options.measureElement(node, undefined, virtualizer) });
+        const height = virtualizer.options.measureElement(node, undefined, virtualizer);
+        if (virtualizer.itemSizeCache.get(key) !== height) measurements.push({ index, height });
       }
     }
     if (measurements.length === 0) return;

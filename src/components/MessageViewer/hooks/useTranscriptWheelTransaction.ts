@@ -5,6 +5,36 @@ import i18n from "@/i18n";
 import { elementScroll, observeElementOffset, type Virtualizer, type VirtualItem } from "@tanstack/react-virtual";
 
 type TranscriptVirtualizer = Virtualizer<HTMLElement, Element>;
+// Transformed row coordinates lose float32 precision as a transcript grows.
+// Display scaling changes that spacing in CSS pixels: at 207k px and 1.5x,
+// one step is 1/48 px, already larger than a fixed 1/64 px allowance.
+// Never accumulate tolerance: each accepted box supplies its real bottom.
+function rowEdgeTolerance(edge: number, pixelRatio: number) {
+  const scale = Number.isFinite(pixelRatio) && pixelRatio > 0 ? pixelRatio : 1;
+  const physical = Math.max(1, Math.abs(edge) * scale);
+  const float32Step = 2 ** (Math.floor(Math.log2(physical)) - 23);
+  return Math.max(1 / 64, float32Step / scale);
+}
+
+type CoverageGap = { start: number; end: number; nextRowIndex: number; tolerance: number; pixelRatio: number };
+
+type WheelFailure = {
+  reason: "incomplete-viewport-coverage";
+  delta: number;
+  before: number;
+  priorLogical: number;
+  destination: number;
+  physicalOrigin: number;
+  coveredUntil: number;
+  neededUntil: number;
+  viewportHeight: number;
+  scrollHeight: number;
+  mountedRows: number;
+  firstGap?: CoverageGap;
+} | {
+  reason: "transaction-exception" | "release-listener-exception";
+  error: unknown;
+};
 type OffsetObserver = {
   instance: TranscriptVirtualizer;
   element: HTMLElement | null;
@@ -56,8 +86,12 @@ export function useTranscriptWheelTransaction(owner?: unknown, onRelease?: () =>
     notification.current = null;
     if (id !== null) toast.dismiss(id);
   }, []);
-  const reportFailure = useCallback(() => {
+  const reportFailure = useCallback((details: WheelFailure) => {
     if (!mounted.current || notification.current !== null) return;
+    // Coverage rejection is a handled rollback, so there is no uncaught
+    // exception for DevTools to report. Log once per notification episode,
+    // using geometry only rather than transcript content or session paths.
+    console.error("Transcript wheel transaction failed", details);
     const release = () => { if (notification.current === id) notification.current = null; };
     const id = toast.error(i18n.t("error.unexpectedError"), { onDismiss: release, onAutoClose: release });
     notification.current = id;
@@ -255,11 +289,32 @@ export function useTranscriptWheelBoundary(instance: TranscriptVirtualizer,
             const rect = node.getBoundingClientRect();
             return { node, height: rect.height, top: rect.top - viewportTop + physicalOrigin, bottom: rect.bottom - viewportTop + physicalOrigin };
           }).sort((a, b) => a.top - b.top);
+          const virtualItems = instance.getVirtualItems();
+          const first = virtualItems[0];
+          const initial = first && boxes.find(box => instance.elementsCache.get(first.key) === box.node);
+          const startParent = initial?.node.parentElement;
+          // The viewport also contains non-transcript content (the development
+          // debug panel and the paging header). Certify the actual list start,
+          // rather than treating their space as a missing message. Row zero
+          // must be measured, correctly keyed, and aligned with its container;
+          // a missing or displaced first row cannot establish this boundary.
+          if (first?.index === 0 && initial && startParent &&
+              instance.indexFromElement(initial.node) === 0 && instance.options.getItemKey(0) === first.key &&
+              instance.itemSizeCache.get(first.key) === first.size &&
+              Math.abs(initial.height - first.size) <= 0.01 && Math.abs(first.start - margin) <= 0.01 &&
+              getComputedStyle(initial.node).position === "absolute" && getComputedStyle(startParent).position === "relative") {
+            const origin = startParent.getBoundingClientRect().top + (parseFloat(getComputedStyle(startParent).borderTopWidth) || 0) - viewportTop + physicalOrigin;
+            if (Math.abs(initial.top - origin) <= rowEdgeTolerance(origin, window?.devicePixelRatio ?? 1)) {
+              coveredUntil = Math.max(coveredUntil, origin);
+              // Both coverage bounds must use the same authenticated origin.
+              neededUntil = Math.min(destination + scroller.clientHeight, origin + total);
+            }
+          }
           // scrollMargin/clientHeight/scrollHeight may be integer layout reads,
           // while the containing block and measured row boxes are fractional.
           // Only a mounted, measured final data row can certify the real end;
           // never infer it from the last overscan box or an estimated tail.
-          const last = instance.getVirtualItems().at(-1);
+          const last = virtualItems.at(-1);
           const terminal = last && boxes.find(box => instance.elementsCache.get(last.key) === box.node);
           const parent = terminal?.node.parentElement;
           if (last && last.index === count - 1 && terminal && parent &&
@@ -277,13 +332,26 @@ export function useTranscriptWheelBoundary(instance: TranscriptVirtualizer,
               neededUntil = Math.min(neededUntil, end);
             }
           }
+          let firstGap: CoverageGap | undefined;
           for (const box of boxes) {
+            // Overscan outside the proposed viewport need not certify coverage.
+            if (coveredUntil >= neededUntil) break;
             if (box.bottom <= coveredUntil) continue;
-            if (box.top > coveredUntil + 0.01) break;
+            const pixelRatio = window?.devicePixelRatio ?? 1;
+            const tolerance = rowEdgeTolerance(Math.max(Math.abs(coveredUntil), Math.abs(box.top)), pixelRatio);
+            if (box.top > coveredUntil + tolerance) {
+              firstGap = { start: coveredUntil, end: box.top, nextRowIndex: instance.indexFromElement(box.node), tolerance, pixelRatio };
+              break;
+            }
             coveredUntil = box.bottom;
           }
           if (coveredUntil < neededUntil || renderFailure) {
-            if (rollback() && !renderFailure && live()) reportFailure();
+            if (rollback() && !renderFailure && live()) reportFailure({
+              reason: "incomplete-viewport-coverage", delta, before, priorLogical,
+              destination, physicalOrigin, coveredUntil, neededUntil,
+              viewportHeight: height, scrollHeight: scroller.scrollHeight, mountedRows: boxes.length,
+              ...(firstGap && { firstGap }),
+            });
             return false;
           }
           if (!live()) return false;
@@ -296,7 +364,7 @@ export function useTranscriptWheelBoundary(instance: TranscriptVirtualizer,
           let restored = false;
           try { restored = rollback(); }
           catch (rollbackError) { console.error("Wheel transaction rollback failed", rollbackError); }
-          if (!renderFailure && live()) reportFailure();
+          if (!renderFailure && live()) reportFailure({ reason: "transaction-exception", error });
           if (restored) throw error; // Original exception, only after recovery.
           console.error("Wheel transaction failed after owner disposal", error);
           return false;
@@ -341,7 +409,7 @@ export function useTranscriptWheelBoundary(instance: TranscriptVirtualizer,
         // propagate the listener's own error, never roll back.
         try { releaseListener.current?.(); }
         catch (error) {
-          reportFailure();
+          reportFailure({ reason: "release-listener-exception", error });
           throw error;
         }
       };

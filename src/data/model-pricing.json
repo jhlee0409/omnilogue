@@ -1,10 +1,10 @@
 {
-  "auditedAt": "2026-11-22",
+  "auditedAt": "2026-12-15",
   "models": {
     "claude-fable-5-2": {
       "provider": "anthropic",
       "source": "https://platform.claude.com/docs/en/about-claude/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "note": "Cache reads are 0.025x base input ($0.20). Fast mode (speed: fast) bills $16/$80; cache multipliers stack on top.",
       "input": 8,
       "output": 40,
@@ -24,7 +24,7 @@
     "claude-mythos-5-2": {
       "provider": "anthropic",
       "source": "https://platform.claude.com/docs/en/about-claude/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "note": "Limited availability. Cache reads are 0.025x base input ($0.20). Fast mode (speed: fast) bills $16/$80; cache multipliers stack on top.",
       "input": 8,
       "output": 40,
@@ -44,7 +44,7 @@
     "claude-fable-5-1": {
       "provider": "anthropic",
       "source": "https://platform.claude.com/docs/en/about-claude/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "input": 10,
       "output": 50,
       "cacheRead": 0.25,
@@ -54,7 +54,7 @@
     "claude-mythos-5-1": {
       "provider": "anthropic",
       "source": "https://platform.claude.com/docs/en/about-claude/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "input": 10,
       "output": 50,
       "cacheRead": 0.25,
@@ -64,7 +64,7 @@
     "claude-fable-5": {
       "provider": "anthropic",
       "source": "https://platform.claude.com/docs/en/about-claude/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "input": 10,
       "output": 50,
       "cacheRead": 1,
@@ -74,7 +74,7 @@
     "claude-mythos-5": {
       "provider": "anthropic",
       "source": "https://platform.claude.com/docs/en/about-claude/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "input": 10,
       "output": 50,
       "cacheRead": 1,
@@ -92,10 +92,30 @@
       "cacheWrite": 12.5,
       "cacheWriteOneHour": 20
     },
+    "claude-opus-5-6": {
+      "provider": "anthropic",
+      "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "verifiedAt": "2026-12-29",
+      "note": "Cache reads are 0.05x base input ($0.20). Fast mode bills $8/$40 and is offered on Google Cloud only, not on the Claude API; cache multipliers stack on top.",
+      "input": 4,
+      "output": 20,
+      "cacheRead": 0.2,
+      "cacheWrite": 5,
+      "cacheWriteOneHour": 8,
+      "serviceTiers": {
+        "fast": {
+          "input": 8,
+          "output": 40,
+          "cacheRead": 0.4,
+          "cacheWrite": 10,
+          "cacheWriteOneHour": 16
+        }
+      }
+    },
     "claude-opus-5-5": {
       "provider": "anthropic",
       "source": "https://platform.claude.com/docs/en/about-claude/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "note": "Cache reads are 0.05x base input ($0.20). Fast mode (speed: fast) bills $8/$40; cache multipliers stack on top.",
       "input": 4,
       "output": 20,
@@ -115,7 +135,7 @@
     "claude-opus-5": {
       "provider": "anthropic",
       "source": "https://platform.claude.com/docs/en/about-claude/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "note": "Fast mode (speed: fast) bills $10/$50; cache multipliers stack on top.",
       "input": 5,
       "output": 25,
@@ -136,7 +156,7 @@
       "provider": "anthropic",
       "source": "https://platform.claude.com/docs/en/about-claude/pricing",
       "verifiedAt": "2026-11-22",
-      "note": "Fast mode (speed: fast) bills $10/$50; cache multipliers stack on top.",
+      "note": "The last published Fast rates are retained for historical requests. The current Fast table omits Opus 4.8.",
       "input": 5,
       "output": 25,
       "cacheRead": 0.5,
@@ -155,7 +175,7 @@
     "claude-opus-4-7": {
       "provider": "anthropic",
       "source": "https://platform.claude.com/docs/en/about-claude/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "input": 5,
       "output": 25,
       "cacheRead": 0.5,
@@ -165,7 +185,7 @@
     "claude-opus-4-6": {
       "provider": "anthropic",
       "source": "https://platform.claude.com/docs/en/about-claude/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "input": 5,
       "output": 25,
       "cacheRead": 0.5,
@@ -175,7 +195,7 @@
     "claude-opus-4-5": {
       "provider": "anthropic",
       "source": "https://platform.claude.com/docs/en/about-claude/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "deprecatedAt": "2027-01-22",
       "replacedBy": "claude-opus-5-5",
       "input": 5,
@@ -187,7 +207,7 @@
     "claude-opus-4-1": {
       "provider": "anthropic",
       "source": "https://platform.claude.com/docs/en/about-claude/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "deprecatedAt": "2026-08-05",
       "replacedBy": "claude-opus-4-8",
       "input": 15,
@@ -199,7 +219,7 @@
     "claude-opus-4": {
       "provider": "anthropic",
       "source": "https://platform.claude.com/docs/en/about-claude/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "deprecatedAt": "2026-06-15",
       "replacedBy": "claude-opus-4-8",
       "input": 15,
@@ -208,10 +228,21 @@
       "cacheWrite": 18.75,
       "cacheWriteOneHour": 30
     },
+    "claude-sonnet-5-6": {
+      "provider": "anthropic",
+      "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "verifiedAt": "2026-12-29",
+      "note": "Cache reads are 0.05x base input ($0.10). No fast mode.",
+      "input": 2,
+      "output": 10,
+      "cacheRead": 0.1,
+      "cacheWrite": 2.5,
+      "cacheWriteOneHour": 4
+    },
     "claude-sonnet-5-5": {
       "provider": "anthropic",
       "source": "https://platform.claude.com/docs/en/about-claude/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "note": "Cache reads are 0.05x base input ($0.10) since 2026-10-07; were $0.20 before.",
       "input": 2,
       "output": 10,
@@ -222,7 +253,7 @@
     "claude-sonnet-5": {
       "provider": "anthropic",
       "source": "https://platform.claude.com/docs/en/about-claude/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "input": 2,
       "output": 10,
       "cacheRead": 0.2,
@@ -232,7 +263,7 @@
     "claude-sonnet-4-6": {
       "provider": "anthropic",
       "source": "https://platform.claude.com/docs/en/about-claude/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "input": 3,
       "output": 15,
       "cacheRead": 0.3,
@@ -242,7 +273,7 @@
     "claude-sonnet-4-5": {
       "provider": "anthropic",
       "source": "https://platform.claude.com/docs/en/about-claude/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "input": 3,
       "output": 15,
       "cacheRead": 0.3,
@@ -254,9 +285,9 @@
     "claude-sonnet-4": {
       "provider": "anthropic",
       "source": "https://platform.claude.com/docs/en/about-claude/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "deprecatedAt": "2026-06-15",
-      "replacedBy": "claude-sonnet-4-6",
+      "replacedBy": "claude-sonnet-5-5",
       "input": 3,
       "output": 15,
       "cacheRead": 0.3,
@@ -266,7 +297,7 @@
     "claude-haiku-5-5": {
       "provider": "anthropic",
       "source": "https://platform.claude.com/docs/en/about-claude/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "note": "Priced by prompt length: prompts over 100,000 tokens (input + cache reads + cache writes) bill the higher row. No fast mode.",
       "input": 0.1,
       "output": 0.5,
@@ -287,7 +318,7 @@
     "claude-haiku-4-5": {
       "provider": "anthropic",
       "source": "https://platform.claude.com/docs/en/about-claude/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "input": 1,
       "output": 5,
       "cacheRead": 0.1,
@@ -299,7 +330,7 @@
       "source": "https://platform.claude.com/docs/en/about-claude/model-deprecations",
       "verifiedAt": "2026-09-02",
       "deprecatedAt": "2026-02-19",
-      "replacedBy": "claude-sonnet-4-6",
+      "replacedBy": "claude-sonnet-5-5",
       "note": "Last published rate; no longer listed on the pricing page.",
       "input": 3,
       "output": 15,
@@ -312,7 +343,7 @@
       "source": "https://platform.claude.com/docs/en/about-claude/model-deprecations",
       "verifiedAt": "2026-09-02",
       "deprecatedAt": "2025-10-28",
-      "replacedBy": "claude-sonnet-4-6",
+      "replacedBy": "claude-sonnet-5-5",
       "note": "Last published rate; no longer listed on the pricing page.",
       "input": 3,
       "output": 15,
@@ -358,10 +389,28 @@
       "cacheWrite": 0.3,
       "cacheWriteOneHour": 0.5
     },
+    "minimax-m4": {
+      "provider": "minimax",
+      "source": "https://platform.minimax.io/docs/pricing/overview",
+      "verifiedAt": "2026-12-15",
+      "input": 0.8,
+      "output": 3.1,
+      "cacheRead": 0.05,
+      "cacheWrite": null
+    },
+    "minimax-m4-highspeed": {
+      "provider": "minimax",
+      "source": "https://platform.minimax.io/docs/pricing/overview",
+      "verifiedAt": "2026-12-15",
+      "input": 1.6,
+      "output": 6.2,
+      "cacheRead": 0.1,
+      "cacheWrite": null
+    },
     "minimax-m3.1-flash": {
       "provider": "minimax",
       "source": "https://platform.minimax.io/docs/guides/pricing-paygo",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "input": 0.15,
       "output": 0.6,
       "cacheRead": 0.015,
@@ -370,7 +419,7 @@
     "minimax-m3": {
       "provider": "minimax",
       "source": "https://platform.minimax.io/docs/guides/pricing-paygo",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "note": "Effective rates after the published permanent 50% discount. Priority tier (service_tier: priority) is 1.5x.",
       "input": 0.3,
       "output": 1.2,
@@ -477,10 +526,10 @@
       "cacheRead": 0.03,
       "cacheWrite": 0.375
     },
-    "gpt-6.2-astra": {
+    "gpt-6.3-astra": {
       "provider": "openai",
       "source": "https://developers.openai.com/api/docs/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "input": 8,
       "output": 40,
       "cacheRead": 0.4,
@@ -491,7 +540,7 @@
           "output": 60,
           "cacheRead": 0.8,
           "cacheWrite": 20,
-          "minContextTokens": 272000
+          "minContextTokens": 272001
         }
       ],
       "serviceTiers": {
@@ -506,7 +555,61 @@
               "output": 120,
               "cacheRead": 1.6,
               "cacheWrite": 40,
-              "minContextTokens": 272000
+              "minContextTokens": 272001
+            }
+          ]
+        }
+      }
+    },
+    "gpt-6.3-astra:batch": {
+      "provider": "openai",
+      "source": "https://developers.openai.com/api/docs/pricing",
+      "verifiedAt": "2026-12-15",
+      "note": "The explicit :batch suffix selects the Batch API rate.",
+      "input": 4,
+      "output": 20,
+      "cacheRead": 0.2,
+      "cacheWrite": 5,
+      "contextTiers": [
+        {
+          "input": 8,
+          "output": 30,
+          "cacheRead": 0.4,
+          "cacheWrite": 10,
+          "minContextTokens": 272001
+        }
+      ]
+    },
+    "gpt-6.2-astra": {
+      "provider": "openai",
+      "source": "https://developers.openai.com/api/docs/pricing",
+      "verifiedAt": "2026-12-15",
+      "input": 8,
+      "output": 40,
+      "cacheRead": 0.4,
+      "cacheWrite": 10,
+      "contextTiers": [
+        {
+          "input": 16,
+          "output": 60,
+          "cacheRead": 0.8,
+          "cacheWrite": 20,
+          "minContextTokens": 272001
+        }
+      ],
+      "serviceTiers": {
+        "fast": {
+          "input": 16,
+          "output": 80,
+          "cacheRead": 0.8,
+          "cacheWrite": 20,
+          "contextTiers": [
+            {
+              "input": 32,
+              "output": 120,
+              "cacheRead": 1.6,
+              "cacheWrite": 40,
+              "minContextTokens": 272001
             }
           ]
         }
@@ -515,7 +618,7 @@
     "gpt-6.2-sol": {
       "provider": "openai",
       "source": "https://developers.openai.com/api/docs/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "input": 2,
       "output": 10,
       "cacheRead": 0.1,
@@ -526,7 +629,7 @@
           "output": 15,
           "cacheRead": 0.2,
           "cacheWrite": 5,
-          "minContextTokens": 272000
+          "minContextTokens": 272001
         }
       ],
       "serviceTiers": {
@@ -541,7 +644,7 @@
               "output": 30,
               "cacheRead": 0.4,
               "cacheWrite": 10,
-              "minContextTokens": 272000
+              "minContextTokens": 272001
             }
           ]
         }
@@ -550,7 +653,7 @@
     "gpt-6.1-terra": {
       "provider": "openai",
       "source": "https://developers.openai.com/api/docs/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "input": 1,
       "output": 5,
       "cacheRead": 0.05,
@@ -561,7 +664,7 @@
           "output": 7.5,
           "cacheRead": 0.1,
           "cacheWrite": 2.5,
-          "minContextTokens": 272000
+          "minContextTokens": 272001
         }
       ],
       "serviceTiers": {
@@ -576,7 +679,7 @@
               "output": 15,
               "cacheRead": 0.2,
               "cacheWrite": 5,
-              "minContextTokens": 272000
+              "minContextTokens": 272001
             }
           ]
         }
@@ -585,7 +688,7 @@
     "gpt-6.1-sol": {
       "provider": "openai",
       "source": "https://developers.openai.com/api/docs/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "note": "Cached input is 5% of input (vs 10% on gpt-6-sol).",
       "input": 2,
       "output": 10,
@@ -597,7 +700,7 @@
           "output": 15,
           "cacheRead": 0.2,
           "cacheWrite": 5,
-          "minContextTokens": 272000
+          "minContextTokens": 272001
         }
       ],
       "serviceTiers": {
@@ -612,7 +715,7 @@
               "output": 30,
               "cacheRead": 0.4,
               "cacheWrite": 10,
-              "minContextTokens": 272000
+              "minContextTokens": 272001
             }
           ]
         }
@@ -620,9 +723,8 @@
     },
     "gpt-6-sol": {
       "provider": "openai",
-      "source": "https://developers.openai.com/api/docs/models/gpt-6-sol",
-      "verifiedAt": "2026-11-22",
-      "note": "Long-context and fast long-context rates derived from the model page rule (2x input/cache, 1.5x output above 272K; fast 2x); not on the pricing table.",
+      "source": "https://developers.openai.com/api/docs/pricing",
+      "verifiedAt": "2026-12-15",
       "input": 2,
       "output": 10,
       "cacheRead": 0.2,
@@ -633,7 +735,7 @@
           "output": 15,
           "cacheRead": 0.4,
           "cacheWrite": 5,
-          "minContextTokens": 272000
+          "minContextTokens": 272001
         }
       ],
       "serviceTiers": {
@@ -648,7 +750,7 @@
               "output": 30,
               "cacheRead": 0.8,
               "cacheWrite": 10,
-              "minContextTokens": 272000
+              "minContextTokens": 272001
             }
           ]
         }
@@ -657,7 +759,7 @@
     "gpt-6-luna": {
       "provider": "openai",
       "source": "https://developers.openai.com/api/docs/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "input": 0.1,
       "output": 0.5,
       "cacheRead": 0.01,
@@ -668,7 +770,7 @@
           "output": 0.75,
           "cacheRead": 0.02,
           "cacheWrite": 0.25,
-          "minContextTokens": 272000
+          "minContextTokens": 272001
         }
       ],
       "serviceTiers": {
@@ -683,7 +785,7 @@
               "output": 1.5,
               "cacheRead": 0.04,
               "cacheWrite": 0.5,
-              "minContextTokens": 272000
+              "minContextTokens": 272001
             }
           ]
         }
@@ -692,7 +794,7 @@
     "gpt-6-astra": {
       "provider": "openai",
       "source": "https://developers.openai.com/api/docs/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "input": 10,
       "output": 50,
       "cacheRead": 1,
@@ -703,7 +805,7 @@
           "output": 75,
           "cacheRead": 2,
           "cacheWrite": 25,
-          "minContextTokens": 272000
+          "minContextTokens": 272001
         }
       ],
       "serviceTiers": {
@@ -718,7 +820,7 @@
               "output": 150,
               "cacheRead": 4,
               "cacheWrite": 50,
-              "minContextTokens": 272000
+              "minContextTokens": 272001
             }
           ]
         }
@@ -727,7 +829,7 @@
     "gpt-5.6-sol": {
       "provider": "openai",
       "source": "https://developers.openai.com/api/docs/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "note": "Promotional pricing through 2026-11-30 (input $4.00, output $20.00, cache read $0.40, kept in earlierRates); list price from 2026-12-01, published on the pricing page on 2026-12-02.",
       "input": 5,
       "output": 30,
@@ -739,7 +841,7 @@
           "output": 45,
           "cacheRead": 1,
           "cacheWrite": 12.5,
-          "minContextTokens": 272000
+          "minContextTokens": 272001
         }
       ],
       "serviceTiers": {
@@ -754,7 +856,7 @@
               "output": 90,
               "cacheRead": 2,
               "cacheWrite": 25,
-              "minContextTokens": 272000
+              "minContextTokens": 272001
             }
           ]
         }
@@ -772,7 +874,7 @@
               "output": 30,
               "cacheRead": 0.8,
               "cacheWrite": 10,
-              "minContextTokens": 272000
+              "minContextTokens": 272001
             }
           ],
           "serviceTiers": {
@@ -787,7 +889,7 @@
                   "output": 60,
                   "cacheRead": 1.6,
                   "cacheWrite": 20,
-                  "minContextTokens": 272000
+                  "minContextTokens": 272001
                 }
               ]
             }
@@ -798,7 +900,7 @@
     "gpt-5.6-terra": {
       "provider": "openai",
       "source": "https://developers.openai.com/api/docs/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "input": 2,
       "output": 12,
       "cacheRead": 0.2,
@@ -809,7 +911,7 @@
           "output": 18,
           "cacheRead": 0.4,
           "cacheWrite": 5,
-          "minContextTokens": 272000
+          "minContextTokens": 272001
         }
       ],
       "serviceTiers": {
@@ -824,7 +926,7 @@
               "output": 36,
               "cacheRead": 0.8,
               "cacheWrite": 10,
-              "minContextTokens": 272000
+              "minContextTokens": 272001
             }
           ]
         }
@@ -833,7 +935,7 @@
     "gpt-5.6-luna": {
       "provider": "openai",
       "source": "https://developers.openai.com/api/docs/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "input": 0.2,
       "output": 1.2,
       "cacheRead": 0.02,
@@ -844,7 +946,7 @@
           "output": 1.8,
           "cacheRead": 0.04,
           "cacheWrite": 0.5,
-          "minContextTokens": 272000
+          "minContextTokens": 272001
         }
       ],
       "serviceTiers": {
@@ -859,16 +961,35 @@
               "output": 3.6,
               "cacheRead": 0.08,
               "cacheWrite": 1,
-              "minContextTokens": 272000
+              "minContextTokens": 272001
             }
           ]
         }
       }
     },
+    "gpt-6.2-cyber": {
+      "provider": "openai",
+      "source": "https://developers.openai.com/api/docs/pricing",
+      "verifiedAt": "2026-12-30",
+      "note": "Daybreak trusted-access cyber model. No Fast or Batch rate is published.",
+      "input": 40,
+      "output": 200,
+      "cacheRead": 2,
+      "cacheWrite": 50,
+      "contextTiers": [
+        {
+          "input": 80,
+          "output": 300,
+          "cacheRead": 4,
+          "cacheWrite": 100,
+          "minContextTokens": 272001
+        }
+      ]
+    },
     "gpt-6-cyber": {
       "provider": "openai",
       "source": "https://developers.openai.com/api/docs/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "note": "Daybreak trusted-access cyber model.",
       "input": 20,
       "output": 100,
@@ -880,14 +1001,14 @@
           "output": 150,
           "cacheRead": 4,
           "cacheWrite": null,
-          "minContextTokens": 272000
+          "minContextTokens": 272001
         }
       ]
     },
     "gpt-5.6-cyber": {
       "provider": "openai",
       "source": "https://developers.openai.com/api/docs/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "input": 12.5,
       "output": 75,
       "cacheRead": 1.25,
@@ -896,7 +1017,7 @@
     "gpt-daybreak-blue-latest": {
       "provider": "openai",
       "source": "https://developers.openai.com/api/docs/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "note": "Deprecated alias (no shutdown date published) pointing at gpt-5.6-sol.",
       "input": 5,
       "output": 30,
@@ -908,7 +1029,7 @@
           "output": 45,
           "cacheRead": 1,
           "cacheWrite": 12.5,
-          "minContextTokens": 272000
+          "minContextTokens": 272001
         }
       ],
       "serviceTiers": {
@@ -923,7 +1044,7 @@
               "output": 90,
               "cacheRead": 2,
               "cacheWrite": 25,
-              "minContextTokens": 272000
+              "minContextTokens": 272001
             }
           ]
         }
@@ -941,7 +1062,7 @@
               "output": 30,
               "cacheRead": 0.8,
               "cacheWrite": 10,
-              "minContextTokens": 272000
+              "minContextTokens": 272001
             }
           ],
           "serviceTiers": {
@@ -956,7 +1077,7 @@
                   "output": 60,
                   "cacheRead": 1.6,
                   "cacheWrite": 20,
-                  "minContextTokens": 272000
+                  "minContextTokens": 272001
                 }
               ]
             }
@@ -967,7 +1088,7 @@
     "gpt-daybreak-red-latest": {
       "provider": "openai",
       "source": "https://developers.openai.com/api/docs/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "note": "Deprecated alias (no shutdown date published) pointing at gpt-5.6-cyber.",
       "input": 12.5,
       "output": 75,
@@ -977,7 +1098,7 @@
     "gpt-5.5-cyber": {
       "provider": "openai",
       "source": "https://developers.openai.com/api/docs/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "note": "API id gpt-5.5-cyber-preview.",
       "deprecatedAt": "2027-02-01",
       "input": 12.5,
@@ -988,7 +1109,7 @@
     "gpt-5.5-pro": {
       "provider": "openai",
       "source": "https://developers.openai.com/api/docs/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "note": "No cached-input rate published.",
       "input": 30,
       "output": 180,
@@ -1000,14 +1121,14 @@
           "output": 270,
           "cacheRead": 0,
           "cacheWrite": null,
-          "minContextTokens": 272000
+          "minContextTokens": 272001
         }
       ]
     },
     "gpt-5.5": {
       "provider": "openai",
       "source": "https://developers.openai.com/api/docs/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "input": 5,
       "output": 30,
       "cacheRead": 0.5,
@@ -1018,7 +1139,7 @@
           "output": 45,
           "cacheRead": 1,
           "cacheWrite": null,
-          "minContextTokens": 272000
+          "minContextTokens": 272001
         }
       ],
       "serviceTiers": {
@@ -1033,7 +1154,7 @@
     "gpt-5.4-pro": {
       "provider": "openai",
       "source": "https://developers.openai.com/api/docs/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "note": "No cached-input rate published.",
       "input": 30,
       "output": 180,
@@ -1045,14 +1166,14 @@
           "output": 270,
           "cacheRead": 0,
           "cacheWrite": null,
-          "minContextTokens": 272000
+          "minContextTokens": 272001
         }
       ]
     },
     "gpt-5.4": {
       "provider": "openai",
       "source": "https://developers.openai.com/api/docs/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "input": 2.5,
       "output": 15,
       "cacheRead": 0.25,
@@ -1063,7 +1184,7 @@
           "output": 22.5,
           "cacheRead": 0.5,
           "cacheWrite": null,
-          "minContextTokens": 272000
+          "minContextTokens": 272001
         }
       ],
       "serviceTiers": {
@@ -1078,7 +1199,7 @@
     "gpt-5.4-mini": {
       "provider": "openai",
       "source": "https://developers.openai.com/api/docs/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "input": 0.75,
       "output": 4.5,
       "cacheRead": 0.075,
@@ -1095,7 +1216,7 @@
     "gpt-5.4-nano": {
       "provider": "openai",
       "source": "https://developers.openai.com/api/docs/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "deprecatedAt": "2027-04-01",
       "replacedBy": "gpt-6-luna",
       "input": 0.2,
@@ -1106,7 +1227,7 @@
     "gpt-5.2-pro": {
       "provider": "openai",
       "source": "https://developers.openai.com/api/docs/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "note": "No cached-input rate published.",
       "input": 21,
       "output": 168,
@@ -1116,7 +1237,7 @@
     "gpt-5.2": {
       "provider": "openai",
       "source": "https://developers.openai.com/api/docs/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "input": 1.75,
       "output": 14,
       "cacheRead": 0.175,
@@ -1133,7 +1254,7 @@
     "chat-latest": {
       "provider": "openai",
       "source": "https://developers.openai.com/api/docs/models/chat-latest",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "note": "Points at the latest Instant model used in ChatGPT.",
       "input": 5,
       "output": 30,
@@ -1165,10 +1286,10 @@
     "gpt-5.3-codex-fast": {
       "provider": "openai",
       "source": "https://developers.openai.com/api/docs/models/gpt-5.3-codex",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "note": "Codex CLI encodes Fast mode in the model id. Rate is the gpt-5.3-codex fast tier (official Codex Fast table).",
       "deprecatedAt": "2027-04-01",
-      "replacedBy": "gpt-6-sol",
+      "replacedBy": "gpt-6.2-sol",
       "input": 3.5,
       "output": 28,
       "cacheRead": 0.35,
@@ -1177,10 +1298,10 @@
     "gpt-5.3-codex": {
       "provider": "openai",
       "source": "https://developers.openai.com/api/docs/models/gpt-5.3-codex",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "note": "Fast tier from the official Codex Fast table.",
       "deprecatedAt": "2027-04-01",
-      "replacedBy": "gpt-6-sol",
+      "replacedBy": "gpt-6.2-sol",
       "input": 1.75,
       "output": 14,
       "cacheRead": 0.175,
@@ -1252,9 +1373,9 @@
     "gpt-5.1": {
       "provider": "openai",
       "source": "https://developers.openai.com/api/docs/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "deprecatedAt": "2027-04-01",
-      "replacedBy": "gpt-6-sol",
+      "replacedBy": "gpt-6.2-sol",
       "input": 1.25,
       "output": 10,
       "cacheRead": 0.125,
@@ -1326,7 +1447,7 @@
       "verifiedAt": "2026-11-22",
       "note": "No cached-input rate published.",
       "deprecatedAt": "2026-12-11",
-      "replacedBy": "gpt-6.1-sol",
+      "replacedBy": "gpt-6.2-sol",
       "input": 15,
       "output": 120,
       "cacheRead": 0,
@@ -1337,7 +1458,7 @@
       "source": "https://developers.openai.com/api/docs/pricing",
       "verifiedAt": "2026-11-22",
       "deprecatedAt": "2026-12-11",
-      "replacedBy": "gpt-6.1-sol",
+      "replacedBy": "gpt-6.2-sol",
       "input": 1.25,
       "output": 10,
       "cacheRead": 0.125,
@@ -1354,7 +1475,7 @@
     "gpt-4.1-mini": {
       "provider": "openai",
       "source": "https://developers.openai.com/api/docs/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "deprecatedAt": "2027-01-14",
       "replacedBy": "gpt-6-luna",
       "input": 0.4,
@@ -1392,7 +1513,7 @@
     "gpt-4.1": {
       "provider": "openai",
       "source": "https://developers.openai.com/api/docs/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "deprecatedAt": "2027-01-14",
       "replacedBy": "gpt-6-luna",
       "input": 2,
@@ -1411,7 +1532,7 @@
     "gpt-4o-mini": {
       "provider": "openai",
       "source": "https://developers.openai.com/api/docs/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "deprecatedAt": "2027-01-14",
       "replacedBy": "gpt-6-luna",
       "input": 0.15,
@@ -1430,7 +1551,7 @@
     "gpt-4o": {
       "provider": "openai",
       "source": "https://developers.openai.com/api/docs/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "deprecatedAt": "2027-01-14",
       "replacedBy": "gpt-6-luna",
       "input": 2.5,
@@ -1499,7 +1620,7 @@
       "verifiedAt": "2026-11-22",
       "note": "No cached-input rate published.",
       "deprecatedAt": "2026-12-11",
-      "replacedBy": "gpt-6.1-sol",
+      "replacedBy": "gpt-6.2-sol",
       "input": 20,
       "output": 80,
       "cacheRead": 0,
@@ -1510,7 +1631,7 @@
       "source": "https://developers.openai.com/api/docs/pricing",
       "verifiedAt": "2026-11-22",
       "deprecatedAt": "2026-12-11",
-      "replacedBy": "gpt-6.1-sol",
+      "replacedBy": "gpt-6.2-sol",
       "input": 2,
       "output": 8,
       "cacheRead": 0.5,
@@ -1569,7 +1690,7 @@
     "gemini-4-carbon": {
       "provider": "google",
       "source": "https://ai.google.dev/gemini-api/docs/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "note": "Promotional rate through 2026-11-30 (input $2.00, output $10.00, cache read $0.10, kept in earlierRates); $4.00 / $20.00 / $0.20 from 2026-12-01. Implicit caching only.",
       "input": 4,
       "output": 20,
@@ -1588,7 +1709,7 @@
     "gemini-4-neon": {
       "provider": "google",
       "source": "https://ai.google.dev/gemini-api/docs/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "note": "Implicit caching only.",
       "input": 3,
       "output": 15,
@@ -1598,7 +1719,7 @@
     "gemini-4-argon": {
       "provider": "google",
       "source": "https://ai.google.dev/gemini-api/docs/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "note": "Promotional rate through 2026-11-30 (input $2.00, output $10.00, cache read $0.10, kept in earlierRates); $4.00 / $20.00 / $0.20 from 2026-12-01. Implicit caching only. Deprecated; from 2026-12-15 requests route to gemini-4-carbon, billed at its rates (the same $4.00 / $20.00 / $0.20).",
       "deprecatedAt": "2026-12-15",
       "replacedBy": "gemini-4-carbon",
@@ -1617,10 +1738,20 @@
         }
       ]
     },
+    "gemini-helium": {
+      "provider": "google",
+      "source": "https://ai.google.dev/gemini-api/docs/pricing",
+      "verifiedAt": "2026-12-30",
+      "note": "Implicit caching only.",
+      "input": 1.5,
+      "output": 7.5,
+      "cacheRead": 0.075,
+      "cacheWrite": null
+    },
     "gemini-4-hydrogen": {
       "provider": "google",
       "source": "https://ai.google.dev/gemini-api/docs/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "note": "Implicit caching only.",
       "input": 1.5,
       "output": 7.5,
@@ -1630,7 +1761,7 @@
     "gemini-3.8-flash": {
       "provider": "google",
       "source": "https://ai.google.dev/gemini-api/docs/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "note": "Promotional rate through 2026-12-31 (input $0.75, output $3.75, cache read $0.075, kept in earlierRates); $1.50 / $7.50 / $0.15 from 2027-01-01.",
       "input": 1.5,
       "output": 7.5,
@@ -1668,7 +1799,7 @@
     "gemini-3.6-flash": {
       "provider": "google",
       "source": "https://ai.google.dev/gemini-api/docs/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "note": "Promotional rate through 2026-12-31 (input $0.75, output $3.75, cache read $0.075, kept in earlierRates); $1.50 / $7.50 / $0.15 from 2027-01-01.",
       "input": 1.5,
       "output": 7.5,
@@ -1687,7 +1818,7 @@
     "gemini-3.5-flash-lite": {
       "provider": "google",
       "source": "https://ai.google.dev/gemini-api/docs/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "input": 0.3,
       "output": 2.5,
       "cacheRead": 0.03,
@@ -1705,7 +1836,7 @@
     "gemini-3.1-pro-preview": {
       "provider": "google",
       "source": "https://ai.google.dev/gemini-api/docs/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "input": 2,
       "output": 12,
       "cacheRead": 0.2,
@@ -1723,7 +1854,7 @@
     "gemini-3.1-flash-lite": {
       "provider": "google",
       "source": "https://ai.google.dev/gemini-api/docs/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "deprecatedAt": "2027-05-07",
       "replacedBy": "gemini-3.5-flash-lite",
       "input": 0.25,
@@ -1734,7 +1865,7 @@
     "gemini-3-flash-preview": {
       "provider": "google",
       "source": "https://ai.google.dev/gemini-api/docs/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "input": 0.5,
       "output": 3,
       "cacheRead": 0.05,
@@ -1743,7 +1874,7 @@
     "gemini-2.5-flash-lite": {
       "provider": "google",
       "source": "https://ai.google.dev/gemini-api/docs/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "input": 0.1,
       "output": 0.4,
       "cacheRead": 0.01,
@@ -1752,7 +1883,7 @@
     "gemini-2.5-flash": {
       "provider": "google",
       "source": "https://ai.google.dev/gemini-api/docs/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "note": "Deprecated; from 2026-12-01 requests route to gemini-3.5-flash-lite and bill at its rates ($0.30 / $2.50 / $0.03, the same as this model's own through 2026-11-30). The own rates stay in earlierRates so a later change to gemini-3.5-flash-lite does not reprice older requests.",
       "deprecatedAt": "2026-12-01",
       "replacedBy": "gemini-3.5-flash-lite",
@@ -1774,7 +1905,7 @@
     "gemini-2.5-pro": {
       "provider": "google",
       "source": "https://ai.google.dev/gemini-api/docs/pricing",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "note": "Deprecated; from 2026-12-01 requests route to gemini-3.8-flash and bill at its rates: its promotional $0.75 / $3.75 / $0.075 through 2026-12-31, then $1.50 / $7.50 / $0.15 from 2027-01-01 (no long-context tier). Up to 2026-11-30 the model's own rates, with the 200k tier, apply (earlierRates).",
       "deprecatedAt": "2026-12-01",
       "replacedBy": "gemini-3.8-flash",
@@ -1812,7 +1943,7 @@
     "grok-4.6": {
       "provider": "xai",
       "source": "https://docs.x.ai/developers/models/grok-4.6",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "input": 2,
       "output": 6,
       "cacheRead": 0.5,
@@ -1830,7 +1961,7 @@
     "grok-4.7": {
       "provider": "xai",
       "source": "https://docs.x.ai/developers/models/grok-4.7",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "input": 2,
       "output": 6,
       "cacheRead": 0.5,
@@ -1848,7 +1979,7 @@
     "grok-4.5": {
       "provider": "xai",
       "source": "https://docs.x.ai/developers/models/grok-4.5",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "input": 2,
       "output": 6,
       "cacheRead": 0.3,
@@ -1866,7 +1997,7 @@
     "grok-build-latest": {
       "provider": "xai",
       "source": "https://docs.x.ai/developers/models/grok-4.5",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "note": "Alias of grok-4.5.",
       "input": 2,
       "output": 6,
@@ -1965,7 +2096,7 @@
     "grok-4.3": {
       "provider": "xai",
       "source": "https://docs.x.ai/developers/models/grok-4.3",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "input": 1.25,
       "output": 2.5,
       "cacheRead": 0.2,
@@ -1983,7 +2114,7 @@
     "grok-4.20-multi-agent-0309": {
       "provider": "xai",
       "source": "https://docs.x.ai/developers/models",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "input": 1.25,
       "output": 2.5,
       "cacheRead": 0.2,
@@ -2001,7 +2132,7 @@
     "grok-4.20-0309-reasoning": {
       "provider": "xai",
       "source": "https://docs.x.ai/developers/models",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "input": 1.25,
       "output": 2.5,
       "cacheRead": 0.2,
@@ -2019,7 +2150,7 @@
     "grok-4.20-0309-non-reasoning": {
       "provider": "xai",
       "source": "https://docs.x.ai/developers/models",
-      "verifiedAt": "2026-11-22",
+      "verifiedAt": "2026-12-15",
       "input": 1.25,
       "output": 2.5,
       "cacheRead": 0.2,

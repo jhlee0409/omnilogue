@@ -183,7 +183,10 @@ it.each(["gap", "missing", "foreign"] as const)("fails closed for a genuine %s r
   expect(f.releases, "never certify missing or foreign DOM coverage").toHaveLength(1);
   expect(f.current().virtualizer.scrollOffset).toBe(priorLogical);
   expect(f.notifications).toHaveBeenCalledTimes(1);
-  expect(f.errors).not.toHaveBeenCalled();
+  expect(f.errors).toHaveBeenCalledTimes(1);
+  expect(f.errors).toHaveBeenCalledWith("Transcript wheel transaction failed", expect.objectContaining({
+    reason: "incomplete-viewport-coverage",
+  }));
 });
 
 it("keeps physical reading position and coverage consistent after a clamped rejection", () => {

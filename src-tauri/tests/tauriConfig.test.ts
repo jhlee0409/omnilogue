@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
+import { APP_NAME } from '../../src/constants/brand';
+import windowsConfig from '../tauri.windows.conf.json';
 
 // Path to the Tauri configuration file
 const configPath = path.join(__dirname, '../tauri.conf.json');
@@ -124,6 +126,12 @@ describe('Tauri Configuration Tests', () => {
         // window's own title. See PR #337.
         expect(mainWindow.title).toBe('');
         expect(config.productName).toBe('Claude Code History Viewer');
+      });
+
+      it('gives the Windows main window and its clones a native title for Alt+Tab (#916)', () => {
+        const main = windowsConfig.app.windows.find(window => window.label === 'main');
+        expect(main?.title).toBe(APP_NAME);
+        expect(main).not.toHaveProperty('skipTaskbar', true);
       });
 
       it('should have reasonable default window dimensions', () => {

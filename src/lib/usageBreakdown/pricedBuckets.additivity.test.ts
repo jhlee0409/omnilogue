@@ -120,7 +120,7 @@ describe("estimate is additive across bucket splits", () => {
       name: "OpenAI fast tier + context tier",
       model: "gpt-6-sol",
       extra: { provider_id: "codex", service_tier: "fast" },
-      long: 272_000,
+      long: 272_001,
     },
   ];
 
