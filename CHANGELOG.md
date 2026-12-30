@@ -7,11 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.2.7] - 2026-12-30
+
 ### Fixed
-- Windows gives the main window and new windows the title **Omnilogue** so they can be identified in Alt+Tab ([#916](https://github.com/jhlee0409/omnilogue/issues/916)).
-- Cost estimates cover GPT-6.3 Astra, its explicit Batch variant, MiniMax M4 and M4 Highspeed. Global statistics and individual requests now agree on when long-context rates start, at 272,001 input tokens for OpenAI and 200,000 for xAI ([#647](https://github.com/jhlee0409/omnilogue/issues/647)).
-- Claude Opus 5.6 and Sonnet 5.6 cost estimates use their own prices. Opus 5.6 was priced as Opus 5 ($5 / $25 instead of $4 / $20 per 1M input / output tokens), and cache reads on both models were priced too high ([#647](https://github.com/jhlee0409/omnilogue/issues/647)).
-- Cost estimates cover Gemini Helium and GPT-6.2 Cyber, which had no price before ([#647](https://github.com/jhlee0409/omnilogue/issues/647)).
+- **Claude Opus 5.6 and Sonnet 5.6 cost estimates use their own prices.** Opus 5.6 was priced as Opus 5 ($5 / $25 instead of $4 / $20 per 1M input / output tokens), and cache reads on both models were priced too high ([#647](https://github.com/jhlee0409/omnilogue/issues/647)).
+- **Scrolling a long conversation no longer shows a false "An unexpected error occurred" message.** Rounding at row edges, for example at 150% display scaling, was mistaken for missing content and undid the scroll ([#923](https://github.com/jhlee0409/omnilogue/pull/923)).
+- **Windows gives the main window and new windows the title Omnilogue.** The title was empty, which may be why the app was missing from Alt+Tab ([#916](https://github.com/jhlee0409/omnilogue/issues/916)).
+- Cost estimates cover Gemini Helium, GPT-6.2 Cyber, GPT-6.3 Astra and its explicit Batch variant, MiniMax M4 and M4 Highspeed. They had no price of their own before ([#647](https://github.com/jhlee0409/omnilogue/issues/647)).
+- Global statistics and individual requests agree on when long-context rates start, at 272,001 input tokens for OpenAI and 200,000 for xAI ([#647](https://github.com/jhlee0409/omnilogue/issues/647)).
+- The update dialog and the GitHub release page show the main changes of a release ([#919](https://github.com/jhlee0409/omnilogue/pull/919)).
+
+### Breaking
+- No breaking changes.
 
 ## [2.2.6] - 2026-12-15
 
