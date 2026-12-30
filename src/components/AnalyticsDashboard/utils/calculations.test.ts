@@ -512,6 +512,30 @@ describe("Claude 5.6 pricing", () => {
   });
 });
 
+describe("GPT-6.2 Cyber and Gemini Helium pricing", () => {
+  // 100k tokens per class stays in the short tier; 1M input is in the long one.
+  it.each([
+    ["gpt-6.2-cyber", 100_000, 4, 20, 5, 0.2],
+    ["openai/gpt-6.2-cyber", oneMillionTokens, 80, 300, 100, 4],
+    ["gemini-helium", 100_000, 0.15, 0.75, 0, 0.0075],
+    ["google/gemini-helium", oneMillionTokens, 1.5, 7.5, 0, 0.075],
+  ] as const)("prices %s at %i tokens per class", (model, tokens, input, output, cacheWrite, cacheRead) => {
+    const price = (...classes: [number, number, number, number]) =>
+      calculateModelPrice(model, ...classes, { contextTokens: tokens });
+    expect(price(tokens, 0, 0, 0)).toBeCloseTo(input, 6);
+    expect(price(0, tokens, 0, 0)).toBeCloseTo(output, 6);
+    expect(price(0, 0, tokens, 0)).toBeCloseTo(cacheWrite, 6);
+    expect(price(0, 0, 0, tokens)).toBeCloseTo(cacheRead, 6);
+  });
+
+  it("starts the GPT-6.2 Cyber long rate at 272,001 input tokens", () => {
+    const at = (contextTokens: number) =>
+      calculateModelPrice("gpt-6.2-cyber", oneMillionTokens, 0, 0, 0, { contextTokens });
+    expect(at(272_000)).toBeCloseTo(40);
+    expect(at(272_001)).toBeCloseTo(80);
+  });
+});
+
 describe("Claude 5.5 pricing updates (2026-10-10)", () => {
   // 1M input + 1M output + 1M cache read.
   it("prices Sonnet 5.5 cache reads at 0.05x input", () => {

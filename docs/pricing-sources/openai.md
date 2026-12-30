@@ -134,3 +134,15 @@ Targeted check against https://developers.openai.com/api/docs/pricing, not a ful
 
 - The first long prompt is **272,001** tokens. Some older GPT-5.4 and GPT-5.5 row labels still say `<272K`. The pricing page's context definition includes exactly 272K in the short tier, as do the [GPT-5.4](https://developers.openai.com/api/docs/models/gpt-5.4), [GPT-5.5](https://developers.openai.com/api/docs/models/gpt-5.5), [GPT-5.6 Sol](https://developers.openai.com/api/docs/models/gpt-5.6-sol) and [GPT-6.2 Astra](https://developers.openai.com/api/docs/models/gpt-6.2-astra) pages. Updated all affected tiers, including Fast, the Sol promotion and the Blue alias. The full table now also lists GPT-6 Sol's long and Fast rates.
 - The deprecations page now points GPT-5, GPT-5 Pro, o3, o3-pro, GPT-5.1 and GPT-5.3 Codex to `gpt-6.2-sol`. The Codex Fast alias follows the same recommendation.
+
+## 2026-12-30 GPT-6.2 Cyber (pricing watch #647)
+
+Targeted check against the specialized models table on [OpenAI pricing](https://developers.openai.com/api/docs/pricing) and the [GPT-6.2 Cyber](https://developers.openai.com/api/docs/models/gpt-6.2-cyber) page, not a full audit. The two pages agree. Prices are USD per million tokens. The write column uses the 30-minute rate.
+
+| Model | Input tokens | Input | Output | Cached input | Cache write |
+|---|---|---:|---:|---:|---:|
+| `gpt-6.2-cyber` | ≤272,000 | 40 | 200 | 2 | 50 |
+| `gpt-6.2-cyber` | >272,000 | 80 | 300 | 4 | 100 |
+
+- The pricing page lists no Fast, Batch or Flex rate for this model.
+- The model needs its own key. No existing key is a prefix of the id, so its cost was unavailable before this change.

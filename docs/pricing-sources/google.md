@@ -167,3 +167,10 @@ Every Gemini entry re-checked against https://ai.google.dev/gemini-api/docs/pric
 - Compared all 15 entries with the [paid Standard prices](https://ai.google.dev/gemini-api/docs/pricing), [deprecation schedule](https://ai.google.dev/gemini-api/docs/deprecations) and [API changelog](https://ai.google.dev/gemini-api/docs/changelog#10-08-2026). Argon requests route to Carbon from 2026-12-15 at the recorded $4 input, $20 output and $0.20 cached input per million tokens. The Gemini 2.5 Pro and Flash routes are already recorded.
 - The 3.6 and 3.8 Flash promotions run through 2026-12-31. The 3.5 and 3.7 Flash endpoints now route to 3.6 and 3.8 respectively. Google omits the two original ids from the price list and gives no separate billing schedule for them. Kept their last verified rows. The four January 1 changes in the watch remain scheduled.
 - Nano Banana 3 has different output rates for images and text. Omni 1.1 and 1.2 Flash generate video. A token total cannot distinguish these outputs, so these three feed ids remain unpriced. The weekly watch lists new ids for 45 days.
+
+## 2026-12-30 Gemini Helium (pricing watch #647)
+
+Targeted check against the paid Standard prices on the [pricing page](https://ai.google.dev/gemini-api/docs/pricing), which now redirects to aistudio.google.com/docs/pricing. Not a full audit.
+
+- **Added `gemini-helium`**: input $1.50, output $7.50 (including thinking tokens), cached input $0.075 per million tokens. Implicit caching only. The page lists no long-context rate and no promotion. The changelog dates general availability to December 18, 2026. The Batch, Flex and Priority prices are not stored, as for the other Gemini entries.
+- **Cache writes on Gemini 4 models become billable on 2027-01-12, not recorded yet.** The pricing page says: "Starting January 12, 2027, cache writes on all Gemini 4 models cost 1.25x your service tier's base input rate." The [models page](https://ai.google.dev/gemini-api/docs/models) lists Helium, Carbon, Neon and Hydrogen under "All Gemini 4 models". All four entries keep `cacheWrite: null`, which is correct through 2027-01-11.
