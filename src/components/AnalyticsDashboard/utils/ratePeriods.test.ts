@@ -67,6 +67,22 @@ describe("calculateModelPrice with a rate period", () => {
     );
   });
 
+  it.each([
+    ["gemini-4-carbon", 5],
+    ["gemini-4-argon", 5],
+    ["gemini-4-neon", 3.75],
+    ["gemini-4-hydrogen", 1.875],
+    ["gemini-helium", 1.875],
+  ])("bills %s cache writes only after 2027-01-11", (model, write) => {
+    const price = (ratesUntil?: string) =>
+      [[M, 0, 0, 0], [0, M, 0, 0], [0, 0, M, 0], [0, 0, 0, M]].map(([input, output, cacheWrite, cacheRead]) =>
+        calculateModelPrice(model, input!, output!, cacheWrite!, cacheRead!, { ratesUntil }));
+    const [input, output, , cacheRead] = price();
+    expect(price()).toEqual([input, output, write, cacheRead]);
+    // Only the write rate changes.
+    expect(price("2027-01-11")).toEqual([input, output, 0, cacheRead]);
+  });
+
   it("selects context tiers inside the period, which replaces the own tiers whole", () => {
     const longContext = proFirst.contextTiers[0].minContextTokens;
     const at = (ratesUntil: string | undefined, contextTokens: number) =>

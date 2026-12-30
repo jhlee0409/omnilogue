@@ -1267,8 +1267,11 @@ async fn rows_are_bucketed_and_priced_by_the_utc_day_they_were_made() {
         .collect();
     assert_eq!(
         periods,
-        [(None, 0, 2_000_000), (Some("2026-11-30"), 0, 2_000_000)],
-        "two buckets, split by period, the own rates first"
+        [
+            (Some("2026-11-30"), 0, 2_000_000),
+            (Some("2027-01-11"), 0, 2_000_000)
+        ],
+        "two buckets, split by period, the earlier one first"
     );
 
     // Each bucket at its period's rate, summed: 2M at $2 and 2M at $4.
@@ -1288,6 +1291,9 @@ async fn rows_are_bucketed_and_priced_by_the_utc_day_they_were_made() {
         .collect();
     assert_eq!(
         legacy_periods,
-        [(None, 2_000_000), (Some("2026-11-30"), 2_000_000)]
+        [
+            (Some("2026-11-30"), 2_000_000),
+            (Some("2027-01-11"), 2_000_000)
+        ]
     );
 }

@@ -173,4 +173,24 @@ Every Gemini entry re-checked against https://ai.google.dev/gemini-api/docs/pric
 Targeted check against the paid Standard prices on the [pricing page](https://ai.google.dev/gemini-api/docs/pricing), which now redirects to aistudio.google.com/docs/pricing. Not a full audit.
 
 - **Added `gemini-helium`**: input $1.50, output $7.50 (including thinking tokens), cached input $0.075 per million tokens. Implicit caching only. The page lists no long-context rate and no promotion. The changelog dates general availability to December 18, 2026. The Batch, Flex and Priority prices are not stored, as for the other Gemini entries.
-- **Cache writes on Gemini 4 models become billable on 2027-01-12, not recorded yet.** The pricing page says: "Starting January 12, 2027, cache writes on all Gemini 4 models cost 1.25x your service tier's base input rate." The [models page](https://ai.google.dev/gemini-api/docs/models) lists Helium, Carbon, Neon and Hydrogen under "All Gemini 4 models". All four entries keep `cacheWrite: null`, which is correct through 2027-01-11.
+- **Cache writes on Gemini 4 models become billable on 2027-01-12.** See the next section.
+
+## 2026-12-30 Gemini 4 cache writes from 2027-01-12 (pricing watch #647)
+
+Read on the [pricing page](https://ai.google.dev/gemini-api/docs/pricing) and the [caching page](https://ai.google.dev/gemini-api/docs/caching#gemini-4-caching-pricing-changes): "Starting January 12, 2027, cache writes on all Gemini 4 models cost 1.25x your service tier's base input rate." Prices are USD per million tokens.
+
+| Model | Input | Cache write through 2027-01-11 | Cache write from 2027-01-12 |
+|---|---:|---:|---:|
+| `gemini-4-carbon` | 4 | none | 5 |
+| `gemini-4-neon` | 3 | none | 3.75 |
+| `gemini-helium` | 1.50 | none | 1.875 |
+| `gemini-4-hydrogen` | 1.50 | none | 1.875 |
+
+- The write prices are derived from the 1.25x rule. Google publishes no table of write prices.
+- A written token costs 1.25x **instead of** the base input rate. The page says that a request with writes turned off pays "your service tier's base input rate (1.0x) instead of 1.25x." Cache reads stay at 0.05x.
+- Helium has no "4" in its id. The [models page](https://ai.google.dev/gemini-api/docs/models) lists it, with Carbon, Neon and Hydrogen, under "All Gemini 4 models".
+- `gemini-4-argon` gets the same period. The [deprecations page](https://ai.google.dev/gemini-api/docs/deprecations) says its requests route to Carbon and bill at Carbon's rates.
+- The input, output and cache read prices of Carbon, Neon, Hydrogen and Helium are unchanged on the pricing page.
+- The pages give no time zone for the change. The table uses UTC days, as for every other dated rate.
+- **Not covered.** Neither page names a usage field for written tokens. The Gemini CLI adapter (`gemini.rs`) reads none, so those sessions still price written tokens at the base input rate. The new rate applies only to sessions whose log records cache-write tokens for these models.
+- Batch keeps free cache writes "for now". No Gemini Batch id is priced separately.
