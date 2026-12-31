@@ -4,8 +4,7 @@
 //! read — a directory they may not list, a session file or database they
 //! cannot open — so the project tree still shows everything else. A caller
 //! that reports coverage (`get_usage_breakdown`) calls a provider's
-//! `*_reporting` scanner with a
-//! [`ScanReport`](crate::providers::scan_report::ScanReport) and counts what
+//! `*_reporting` scanner with a [`ScanReport`] and counts what
 //! it collected as sources that were not read. Every other caller uses the
 //! plain scanner: a reporting one may answer a store it cannot read with
 //! nothing where the plain one fails (llm, Z Code: a database that cannot be
