@@ -11,6 +11,8 @@ Search and revisit sessions already on your machine, from Claude Code, Codex CLI
 
 [English](README.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md)
 
+<a href="https://neon.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://neon.com/badges/open-source/sponsored-by-neon-dark.svg"><img src="https://neon.com/badges/open-source/sponsored-by-neon-light.svg" alt="Sponsored by Neon" height="32"></picture></a>
+
 ![Omnilogue showing a sample conversation, project sidebar, tool calls, and message outline](docs/assets/transcript.webp)
 
 ## Installation
