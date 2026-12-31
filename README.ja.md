@@ -11,6 +11,8 @@ Claude Code、Codex CLI、Cursor、GitHub Copilot など、端末にすでに保
 
 [English](README.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md)
 
+<a href="https://neon.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://neon.com/badges/open-source/sponsored-by-neon-dark.svg"><img src="https://neon.com/badges/open-source/sponsored-by-neon-light.svg" alt="Sponsored by Neon" height="32"></picture></a>
+
 ![サンプル会話、プロジェクト一覧、ツール呼び出し、メッセージの目次を表示した Omnilogue](docs/assets/transcript.webp)
 
 ## インストール
