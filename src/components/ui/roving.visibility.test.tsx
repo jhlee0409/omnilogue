@@ -37,13 +37,19 @@ describe("CSS-hidden roving items", () => {
     const add = vi.spyOn(window, "addEventListener");
     const remove = vi.spyOn(window, "removeEventListener");
     try {
-      const tree = (value: string) => <StrictMode><Segmented value={value} onValueChange={() => {}}><SegmentedItem value="a">A</SegmentedItem><SegmentedItem value="b">B</SegmentedItem></Segmented></StrictMode>;
+      const tree = (value: string, extra = false) => <StrictMode><Segmented value={value} onValueChange={() => {}}><SegmentedItem value="a">A</SegmentedItem><SegmentedItem value="b">B</SegmentedItem>{extra && <SegmentedItem value="c">C</SegmentedItem>}</Segmented></StrictMode>;
       const view = render(tree("a"));
       const group = screen.getByRole("radiogroup");
       view.rerender(tree("b"));
       expect(screen.getAllByRole("radio").map((button) => button.tabIndex)).toEqual([-1, 0]);
-      const resizeAdds = add.mock.calls.filter(([type]) => type === "resize");
-      // Actual development StrictMode setup/cleanup/setup plus the next commit.
+      const resizeCalls = () => add.mock.calls.filter(([type]) => type === "resize");
+      // Actual development StrictMode setup/cleanup/setup. The next commit has
+      // the same items, so it keeps the subscriptions.
+      expect(resizeCalls()).toHaveLength(2);
+      expect(disconnect).toHaveBeenCalledTimes(1);
+      // A new item replaces them.
+      view.rerender(tree("b", true));
+      const resizeAdds = resizeCalls();
       expect(resizeAdds).toHaveLength(3);
       expect(disconnect).toHaveBeenCalledTimes(2);
       for (const [target, options] of observe.mock.calls) {
