@@ -7,11 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [2.2.8] - 2027-01-01
+## [2.2.8] - 2027-01-02
 
 ### Fixed
 - **Gemini 4 cost estimates include the cache-write charge that starts on January 12, 2027.** Google charges 1.25x the input rate for cache writes from that day. Earlier usage keeps its price. The charge appears only for sessions whose log records cache-write tokens. Omnilogue finds none in Gemini CLI logs ([#647](https://github.com/jhlee0409/omnilogue/issues/647)).
-- **Linux builds use updated D-Bus libraries that fix three published security advisories.** They are RUSTSEC-2026-0724, RUSTSEC-2026-0740 and RUSTSEC-2026-0741, in `zbus` and `zvariant` ([#937](https://github.com/jhlee0409/omnilogue/pull/937)).
+- **Linux builds use updated D-Bus libraries that fix four published security advisories.** They are RUSTSEC-2026-0724, RUSTSEC-2026-0740, RUSTSEC-2026-0741 and RUSTSEC-2026-0752, in `zbus` and `zvariant` ([#937](https://github.com/jhlee0409/omnilogue/pull/937)).
 
 ### Internal
 - Toolbars and option groups no longer recreate their resize observers on every render. This caused an intermittent UI test failure ([#934](https://github.com/jhlee0409/omnilogue/issues/934)).
