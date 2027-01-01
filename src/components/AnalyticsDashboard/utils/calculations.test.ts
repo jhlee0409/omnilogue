@@ -517,8 +517,8 @@ describe("GPT-6.2 Cyber and Gemini Helium pricing", () => {
   it.each([
     ["gpt-6.2-cyber", 100_000, 4, 20, 5, 0.2],
     ["openai/gpt-6.2-cyber", oneMillionTokens, 80, 300, 100, 4],
-    ["gemini-helium", 100_000, 0.15, 0.75, 0, 0.0075],
-    ["google/gemini-helium", oneMillionTokens, 1.5, 7.5, 0, 0.075],
+    ["gemini-helium", 100_000, 0.15, 0.75, 0.1875, 0.0075],
+    ["google/gemini-helium", oneMillionTokens, 1.5, 7.5, 1.875, 0.075],
   ] as const)("prices %s at %i tokens per class", (model, tokens, input, output, cacheWrite, cacheRead) => {
     const price = (...classes: [number, number, number, number]) =>
       calculateModelPrice(model, ...classes, { contextTokens: tokens });

@@ -815,7 +815,7 @@ mod tests {
 
     #[test]
     fn the_day_after_until_and_a_request_without_a_timestamp_use_the_own_rates() {
-        assert_eq!(rate_period_until(CARBON, utc("2026-12-01T00:00:00Z")), None);
+        assert_eq!(rate_period_until(CARBON, utc("2027-01-12T00:00:00Z")), None);
         assert_eq!(rate_period_until(CARBON, utc("2031-06-01T00:00:00Z")), None);
         assert_eq!(rate_period_until(CARBON, None), None);
     }
@@ -825,7 +825,7 @@ mod tests {
         // 23:30 on the 30th in New York is 04:30 on 1 December UTC.
         assert_eq!(
             rate_period_until(CARBON, utc("2026-11-30T23:30:00-05:00")),
-            None
+            Some("2027-01-11")
         );
         // 01:00 on 1 December in Karachi is 20:00 on the 30th UTC.
         assert_eq!(
@@ -874,6 +874,25 @@ mod tests {
                 expected,
                 "{stamp}"
             );
+        }
+    }
+
+    #[test]
+    fn gemini_4_cache_writes_are_billed_from_2027_01_12() {
+        for key in [
+            CARBON,
+            "gemini-4-argon",
+            "gemini-4-neon",
+            "gemini-4-hydrogen",
+            "gemini-helium",
+        ] {
+            let cost_on = |stamp: &str| {
+                let mut stats = ctx(0, [0, 0, M, 0, 0, 0]);
+                stats.rates_until = rate_period_until(key, utc(stamp)).map(str::to_string);
+                bucket_cost(&bucket(key, vec![stats]))
+            };
+            assert_price(cost_on("2027-01-11T23:59:59Z"), 0.0);
+            assert_price(cost_on("2027-01-12T00:00:00Z"), 1.25 * entry(key).input);
         }
     }
 

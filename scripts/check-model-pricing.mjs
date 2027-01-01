@@ -70,8 +70,9 @@ const fmt = (value) => (value == null ? "-" : `$${Number(value.toFixed(6))}`);
 
 const differs = (ours, theirs) => {
   // `null` on either side means "not published" — nothing to compare. Google,
-  // for instance, bills cache storage per hour, which OpenRouter folds into a
-  // per-token cache-write figure we deliberately do not model.
+  // for instance, bills cache storage per hour on Gemini 3 and earlier, which
+  // OpenRouter folds into a per-token cache-write figure we deliberately do
+  // not model.
   if (ours == null || theirs == null) return false;
   return Math.abs(ours - theirs) > Math.max(RATE_TOLERANCE_ABS, ours * RATE_TOLERANCE_REL);
 };
@@ -235,11 +236,11 @@ function render(pricing, result) {
   lines.push(`## Scheduled rate changes (${scheduled.length}, not counted)`, ``);
   if (scheduled.length) {
     lines.push(`Periods of \`earlierRates\` that have not ended: the rates hold through the last day, then change.`, ``);
-    lines.push(`| model | last day | changes on | input | output | cache read |`, `|---|---|---|---|---|---|`);
+    lines.push(`| model | last day | changes on | input | output | cache read | cache write |`, `|---|---|---|---|---|---|---|`);
     const move = (field, change) =>
       change.before[field] === change.after[field] ? fmt(change.before[field]) : `${fmt(change.before[field])} → ${fmt(change.after[field])}`;
     for (const c of scheduled) {
-      lines.push(`| ${c.key} | ${c.until} | ${c.from} | ${move("input", c)} | ${move("output", c)} | ${move("cacheRead", c)} |`);
+      lines.push(`| ${c.key} | ${c.until} | ${c.from} | ${move("input", c)} | ${move("output", c)} | ${move("cacheRead", c)} | ${move("cacheWrite", c)} |`);
     }
   } else lines.push(`None.`);
   lines.push(``);

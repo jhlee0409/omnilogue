@@ -1690,12 +1690,12 @@
     "gemini-4-carbon": {
       "provider": "google",
       "source": "https://ai.google.dev/gemini-api/docs/pricing",
-      "verifiedAt": "2026-12-15",
-      "note": "Promotional rate through 2026-11-30 (input $2.00, output $10.00, cache read $0.10, kept in earlierRates); $4.00 / $20.00 / $0.20 from 2026-12-01. Implicit caching only.",
+      "verifiedAt": "2026-12-30",
+      "note": "Promotional rate through 2026-11-30 (input $2.00, output $10.00, cache read $0.10, kept in earlierRates); $4.00 / $20.00 / $0.20 from 2026-12-01. Implicit caching only. No cache-write charge through 2027-01-11; writes cost 1.25x input ($5.00) from 2027-01-12.",
       "input": 4,
       "output": 20,
       "cacheRead": 0.2,
-      "cacheWrite": null,
+      "cacheWrite": 5,
       "earlierRates": [
         {
           "until": "2026-11-30",
@@ -1703,37 +1703,60 @@
           "output": 10,
           "cacheRead": 0.1,
           "cacheWrite": null
+        },
+        {
+          "until": "2027-01-11",
+          "input": 4,
+          "output": 20,
+          "cacheRead": 0.2,
+          "cacheWrite": null
         }
       ]
     },
     "gemini-4-neon": {
       "provider": "google",
       "source": "https://ai.google.dev/gemini-api/docs/pricing",
-      "verifiedAt": "2026-12-15",
-      "note": "Implicit caching only.",
+      "verifiedAt": "2026-12-30",
+      "note": "Implicit caching only. No cache-write charge through 2027-01-11; writes cost 1.25x input ($3.75) from 2027-01-12.",
       "input": 3,
       "output": 15,
       "cacheRead": 0.15,
-      "cacheWrite": null
+      "cacheWrite": 3.75,
+      "earlierRates": [
+        {
+          "until": "2027-01-11",
+          "input": 3,
+          "output": 15,
+          "cacheRead": 0.15,
+          "cacheWrite": null
+        }
+      ]
     },
     "gemini-4-argon": {
       "provider": "google",
       "source": "https://ai.google.dev/gemini-api/docs/pricing",
-      "verifiedAt": "2026-12-15",
-      "note": "Promotional rate through 2026-11-30 (input $2.00, output $10.00, cache read $0.10, kept in earlierRates); $4.00 / $20.00 / $0.20 from 2026-12-01. Implicit caching only. Deprecated; from 2026-12-15 requests route to gemini-4-carbon, billed at its rates (the same $4.00 / $20.00 / $0.20).",
+      "verifiedAt": "2026-12-30",
+      "note": "Promotional rate through 2026-11-30 (input $2.00, output $10.00, cache read $0.10, kept in earlierRates); $4.00 / $20.00 / $0.20 from 2026-12-01. Implicit caching only. No cache-write charge through 2027-01-11; writes cost 1.25x input ($5.00) from 2027-01-12. Deprecated; from 2026-12-15 requests route to gemini-4-carbon, billed at its rates (the same $4.00 / $20.00 / $0.20).",
       "deprecatedAt": "2026-12-15",
       "replacedBy": "gemini-4-carbon",
       "routedTo": "gemini-4-carbon",
       "input": 4,
       "output": 20,
       "cacheRead": 0.2,
-      "cacheWrite": null,
+      "cacheWrite": 5,
       "earlierRates": [
         {
           "until": "2026-11-30",
           "input": 2,
           "output": 10,
           "cacheRead": 0.1,
+          "cacheWrite": null
+        },
+        {
+          "until": "2027-01-11",
+          "input": 4,
+          "output": 20,
+          "cacheRead": 0.2,
           "cacheWrite": null
         }
       ]
@@ -1742,21 +1765,39 @@
       "provider": "google",
       "source": "https://ai.google.dev/gemini-api/docs/pricing",
       "verifiedAt": "2026-12-30",
-      "note": "Implicit caching only.",
+      "note": "Implicit caching only. No cache-write charge through 2027-01-11; writes cost 1.25x input ($1.875) from 2027-01-12.",
       "input": 1.5,
       "output": 7.5,
       "cacheRead": 0.075,
-      "cacheWrite": null
+      "cacheWrite": 1.875,
+      "earlierRates": [
+        {
+          "until": "2027-01-11",
+          "input": 1.5,
+          "output": 7.5,
+          "cacheRead": 0.075,
+          "cacheWrite": null
+        }
+      ]
     },
     "gemini-4-hydrogen": {
       "provider": "google",
       "source": "https://ai.google.dev/gemini-api/docs/pricing",
-      "verifiedAt": "2026-12-15",
-      "note": "Implicit caching only.",
+      "verifiedAt": "2026-12-30",
+      "note": "Implicit caching only. No cache-write charge through 2027-01-11; writes cost 1.25x input ($1.875) from 2027-01-12.",
       "input": 1.5,
       "output": 7.5,
       "cacheRead": 0.075,
-      "cacheWrite": null
+      "cacheWrite": 1.875,
+      "earlierRates": [
+        {
+          "until": "2027-01-11",
+          "input": 1.5,
+          "output": 7.5,
+          "cacheRead": 0.075,
+          "cacheWrite": null
+        }
+      ]
     },
     "gemini-3.8-flash": {
       "provider": "google",
