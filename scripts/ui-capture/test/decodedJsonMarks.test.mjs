@@ -5,7 +5,7 @@ import { webkit } from 'playwright';
 import { startApp, openScenario } from './appSession.mjs';
 import { browserRequirement } from './requirements.mjs';
 import { createActions } from '../lib/actions.mjs';
-import { settle } from '../lib/browser.mjs';
+import { settle, unexpectedPageErrors } from '../lib/browser.mjs';
 import { expandScenarios, inspectorStorage } from '../scenarios.mjs';
 const enabled=browserRequirement({webkit:true,server:true},{label:'decodedJsonMarks.test'}).enabled;
 let app,browser;
@@ -89,7 +89,8 @@ describe.skipIf(!enabled)('decoded retained JSON: raw server and production WebK
    expect(await s.page.locator('#main-content span').filter({hasText:/^\d+\/\d+$/}).count()).toBe(0);
    expect(await s.page.locator('mark').count()).toBe(0);
    if(c.inspector)expect(await s.page.locator('#inspector').evaluate(el=>el.getBoundingClientRect().width)).toBeGreaterThan(0);
-   expect(s.log.pageErrors).toEqual([]);
+   // Ignore only WebKit's exact "ResizeObserver loop completed with undelivered notifications." page error (#934).
+   expect(unexpectedPageErrors(s.log.pageErrors)).toEqual([]);
   }finally{
    if(process.env.TR1C_JSON_RECEIPTS){fs.mkdirSync(process.env.TR1C_JSON_RECEIPTS,{recursive:true});fs.writeFileSync(path.join(process.env.TR1C_JSON_RECEIPTS,c.id+'.json'),JSON.stringify({dist:app.dist,observations,pageErrors:s.log.pageErrors},null,2));}
    await s.close();

@@ -15,6 +15,17 @@ const QUIET_STEPS = 4;
 const SETTLE_TIMEOUT_MS = 45_000;
 
 /**
+ * Page errors a test should fail on: every uncaught page error except WebKit's
+ * "ResizeObserver loop completed with undelivered notifications." warning
+ * (#934). Browsers report it when a ResizeObserver callback leaves pending
+ * notifications after layout; it is a browser warning, not an app error. Only
+ * this exact message is ignored — every other page error still fails.
+ */
+const RESIZE_OBSERVER_LOOP_WARNING = "ResizeObserver loop completed with undelivered notifications.";
+export const unexpectedPageErrors = (pageErrors) =>
+  pageErrors.filter((message) => message !== RESIZE_OBSERVER_LOOP_WARNING);
+
+/**
  * Injected at document start: hide carets, count DOM mutations and, in the
  * deterministic capture mode, freeze motion (animation/transition none, no
  * smooth scroll). `--live` (plan I0, R8) leaves motion alone so a test can
