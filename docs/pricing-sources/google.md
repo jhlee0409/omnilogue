@@ -194,3 +194,13 @@ Read on the [pricing page](https://ai.google.dev/gemini-api/docs/pricing) and th
 - The pages give no time zone for the change. The table uses UTC days, as for every other dated rate.
 - **Not covered.** Neither page names a usage field for written tokens. The Gemini CLI adapter (`gemini.rs`) reads none, so those sessions still price written tokens at the base input rate. The new rate applies only to sessions whose log records cache-write tokens for these models.
 - Batch keeps free cache writes "for now". No Gemini Batch id is priced separately.
+
+## 2027-01-01 update (pricing watch #647)
+
+Targeted check of the January 1 scheduled Gemini rate changes against the [pricing page](https://ai.google.dev/gemini-api/docs/pricing) (now aistudio.google.com/docs/pricing) and the [deprecations page](https://ai.google.dev/gemini-api/docs/deprecations). Not a full audit; `verifiedAt` and `auditedAt` are unchanged.
+
+- **Gemini 3.8 Flash and 3.6 Flash:** the page lists input "$0.75 through December 31, 2026. $1.50 starting January 1, 2027", output $3.75 → $7.50 and context caching $0.075 → $0.15 (Standard, paid). The table already carries those rates and the earlier `until: "2026-12-31"` period, so no rate change was needed.
+- **`gemini-3.7-flash`:** not on the pricing page; the deprecations page lists shutdown date N/A and says the endpoint "is not shutting down and automatically routes API requests to `gemini-3.8-flash`". The row keeps billing at 3.8 Flash rates ($1.50 / $7.50 / $0.15 from 2027-01-01). LiteLLM's `gemini/gemini-3.7-flash` entry still reports the ended promotion ($0.75 / $3.75 / $0.075); recorded as a known feed difference.
+- **`gemini-2.5-pro`:** routes to `gemini-3.8-flash` at Gemini 3.8 Flash rates; the top-level $1.50 / $7.50 / $0.15 is unchanged and now in effect.
+- **OpenRouter `gemini-3.8-flash`:** reports $1.65 / $8.25 / $0.165, a flat 10% above the official $1.50 / $7.50 / $0.15 (it also reported the old promotion as 10% above $0.75 / $3.75 / $0.075). Updated in `known-feed-differences.json`.
+- **Lyria 4:** the page lists it as Google's music generation and editing model, billed per song ($0.10 per Full Song, not per token). Not a coding-assistant chat model, so it stays out of the token price table, like Omni Flash and Nano Banana.

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
+import knownDifferences from "../docs/pricing-sources/known-feed-differences.json";
+import pricingTable from "../src/data/model-pricing.json";
 import { splitKnownDifferences } from "./pricing-known-differences.mjs";
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const RATE_FIELDS = new Set(["input", "output", "cacheRead", "cacheWrite", "cacheWriteOneHour", "contextTiers(>200K)"]);
 
 const known = [
   { model: "gpt-5.6-sol", field: "input", feed: "openrouter", feedValue: 2, reason: "Batch row", verifiedAt: "2026-10-01" },
@@ -50,5 +55,27 @@ describe("splitKnownDifferences", () => {
       known,
     );
     expect(moved.deprecations).toHaveLength(1);
+  });
+});
+
+describe("known-feed-differences.json", () => {
+  it("is well-formed, has no duplicate key, and names only priced models", () => {
+    const entries = knownDifferences.entries;
+    expect(knownDifferences.note.length).toBeGreaterThan(0);
+    expect(Array.isArray(entries) && entries.length > 0).toBe(true);
+    for (const entry of entries) {
+      expect(pricingTable.models).toHaveProperty(entry.model);
+      expect(["openrouter", "litellm"]).toContain(entry.feed);
+      expect(entry.verifiedAt).toMatch(ISO_DATE);
+      expect(entry.reason.length).toBeGreaterThan(0);
+      if (entry.field === "deprecation") {
+        expect(typeof entry.feedValue).toBe("string");
+      } else {
+        expect(RATE_FIELDS.has(entry.field)).toBe(true);
+        expect(typeof entry.feedValue).toBe("number");
+      }
+    }
+    const keys = entries.map((entry) => `${entry.model}|${entry.field}|${entry.feed}|${entry.feedValue}`);
+    expect(new Set(keys).size).toBe(keys.length);
   });
 });
