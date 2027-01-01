@@ -196,6 +196,31 @@ describe.skipIf(!ENABLED)("CSS visibility and effective roving direction", () =>
         });
       });
     }
+    it(`${engine}: a rerender inside another ResizeObserver callback leaves no undelivered notification`, async () => {
+      // withPage fails on any page error, including the browser's own
+      // "ResizeObserver loop completed with undelivered notifications."
+      await withPage(engine, "visible", async (page) => {
+        const reorder = page.getByRole("button", { name: "Reorder", exact: true });
+        await reorder.click();
+        // From here on "Reorder" rerenders both groups with the same items. The
+        // observed box is deeper than every item: an item observed again during
+        // its callback could not be notified in the same frame.
+        const calls = await reorder.evaluate((button) => new Promise((resolve) => {
+          let box = document.body;
+          for (let depth = 0; depth < 30; depth += 1) box = box.appendChild(document.createElement("div"));
+          let count = 0;
+          const observer = new ResizeObserver(() => {
+            count += 1;
+            button.click();
+            if (count < 4) requestAnimationFrame(() => { box.style.height = `${count * 10}px`; });
+            else requestAnimationFrame(() => requestAnimationFrame(() => { observer.disconnect(); resolve(count); }));
+          });
+          observer.observe(box);
+        }));
+        expect(calls).toBe(4);
+        await stop(page.getByRole("radiogroup"), "A");
+      });
+    });
     it(`${engine}: responsive hide/reveal and runtime ancestor hide repair entry without React renders`, async () => {
       await withPage(engine, "responsive", async (page) => {
         const radios = page.getByRole("radiogroup");

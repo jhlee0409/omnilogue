@@ -1,4 +1,4 @@
-import { useLayoutEffect, type KeyboardEvent, type RefObject } from "react";
+import { useLayoutEffect, useRef, type KeyboardEvent, type RefObject } from "react";
 
 /** One Tab stop; arrows wrap over available items in DOM order. */
 export function useRovingFocus(ref: RefObject<HTMLDivElement | null>, selector: string, selectOnFocus: boolean) {
@@ -16,6 +16,8 @@ export function useRovingFocus(ref: RefObject<HTMLDivElement | null>, selector: 
       }
       return true;
     });
+  const watched = useRef<{ targets: Array<Element | null>; stop: () => void } | null>(null);
+  // Every commit may change which item is available, so sync without deps.
   useLayoutEffect(() => {
     const syncTabStop = () => {
       const available = items();
@@ -25,11 +27,20 @@ export function useRovingFocus(ref: RefObject<HTMLDivElement | null>, selector: 
       ref.current?.querySelectorAll<HTMLButtonElement>(selector).forEach((item) => { item.tabIndex = item === current ? 0 : -1; });
     };
     syncTabStop();
+    // Keep the observers while the group and its items are the same elements.
+    // Observing an item again queues a new notification; during a commit inside
+    // another ResizeObserver callback the browser cannot deliver it in that
+    // frame and reports "ResizeObserver loop completed with undelivered
+    // notifications."
+    const group = ref.current;
+    const targets = [group, ...(group?.querySelectorAll(selector) ?? [])];
+    const previous = watched.current?.targets;
+    if (previous?.length === targets.length && targets.every((target, index) => target === previous[index])) return;
+    watched.current?.stop();
     // Media queries / CSS-only hide and reveal need no React commit. Observe
     // each item, not just the group: a fixed-size group need not resize with it.
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(syncTabStop);
-    const group = ref.current;
-    group?.querySelectorAll<HTMLButtonElement>(selector).forEach((item) => observer?.observe(item));
+    targets.slice(1).forEach((item) => { if (item) observer?.observe(item); });
     // Visibility changes preserve size. Observe only availability attributes in
     // this group and on its ancestor chain, never the document-wide subtree.
     // tabIndex is deliberately absent: our own writes cannot feed back.
@@ -39,12 +50,19 @@ export function useRovingFocus(ref: RefObject<HTMLDivElement | null>, selector: 
     for (let node = group?.parentElement; node; node = node.parentElement) mutations.observe(node, attributes);
     // Viewport media queries may change visibility without resizing any item.
     window.addEventListener("resize", syncTabStop);
-    return () => {
-      observer?.disconnect();
-      mutations.disconnect();
-      window.removeEventListener("resize", syncTabStop);
+    watched.current = {
+      targets,
+      stop: () => {
+        observer?.disconnect();
+        mutations.disconnect();
+        window.removeEventListener("resize", syncTabStop);
+      },
     };
   });
+  useLayoutEffect(() => () => {
+    watched.current?.stop();
+    watched.current = null;
+  }, []);
   const onFocus = (event: React.FocusEvent<HTMLDivElement>) => {
     // Radio entry follows committed selection, not a request the parent may reject
     // or defer. Only toolbars move their Tab stop with focus alone.
