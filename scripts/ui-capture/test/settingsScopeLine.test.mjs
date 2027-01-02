@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { webkit } from "playwright";
 import { generateFixture } from "../fixtures/generate.mjs";
 import { startServer } from "../lib/server.mjs";
-import { newScenarioPage, settle } from "../lib/browser.mjs";
+import { newScenarioPage, nextRender, settle } from "../lib/browser.mjs";
 import { createActions } from "../lib/actions.mjs";
 import { loadTranslator, SUPPORTED_LOCALES } from "../lib/i18n.mjs";
 import { STORAGE_SEED, expandScenarios } from "../scenarios.mjs";
@@ -152,16 +152,16 @@ describe.skipIf(!enabled)("settings write scope in real WebKit at 390px / 125%",
       });
       // Positive control: the same native focus is unobscured without sticky.
       await header.evaluate(element => { element.style.position = "static"; });
-      await input.focus(); await settle(session);
+      await input.focus(); await settle(session); await nextRender(page);
       const control = await measureFocus();
       expect(control.field.top >= control.scope.bottom || control.field.bottom <= control.scope.top).toBe(true);
       expect(control.hit, JSON.stringify(control)).toBe(true);
       await header.evaluate(element => { element.style.removeProperty("position"); });
       await page.getByRole("button", { name: session.t("settingsManager.mode.json"), exact: true }).focus();
-      await input.focus(); await settle(session);
+      await input.focus(); await settle(session); await nextRender(page);
       const positions = [];
       for (const key of [null, "Shift+Tab", "Tab"]) {
-        if (key) { await page.keyboard.press(key); await settle(session); }
+        if (key) { await page.keyboard.press(key); await settle(session); await nextRender(page); }
         const position = await measureFocus(); positions.push({ key, ...position });
         // Native WebKit can leave the document at the first/last Tab stop.
         // Keep that attempt in the report, but it is not a focused field.
@@ -182,7 +182,7 @@ describe.skipIf(!enabled)("settings write scope in real WebKit at 390px / 125%",
       await session.run({ do: "settingsToggle" });
       const input = session.page.locator("main").last().getByRole("textbox").first();
       // No static-header control or screenshot helper may reposition this path.
-      await input.focus(); await settle(session);
+      await input.focus(); await settle(session); await nextRender(session.page);
       const position = await input.evaluate(element => {
         const field = element.getBoundingClientRect();
         const line = document.querySelector('[data-testid="settings-scope-line"]');
