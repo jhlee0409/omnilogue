@@ -231,6 +231,23 @@ export async function settle(session, { mode = "ready", label = "" } = {}) {
   );
 }
 
+/**
+ * Wait for one real rendering update. WebKit scrolls a newly focused text
+ * field into view after focus() returns, and when rendering is slow settle()
+ * can finish first: it watches mutations and the faked clock, not frames. By
+ * this callback the scroll is done (#929). The faked clock also
+ * replaces requestAnimationFrame, so an IntersectionObserver is the signal.
+ */
+export async function nextRender(page) {
+  await page.evaluate(() => new Promise((resolve) => {
+    const observer = new window.IntersectionObserver(() => {
+      observer.disconnect();
+      resolve();
+    });
+    observer.observe(document.documentElement);
+  }));
+}
+
 export async function screenshot(page, file) {
   await parkPointer(page);
   // settle() already required document.fonts.status === "loaded"; awaiting
